@@ -1,6 +1,8 @@
 from datetime import datetime
 import uuid
-from flask import Blueprint, render_template, request, jsonify, flash, redirect, url_for
+import logging
+from flask import Blueprint, render_template, request, jsonify
+from sqlalchemy.exc import SQLAlchemyError
 from .models import db, Incident, StatusEvent
 from .config import CATEGORIES
 from .priority import classify, estimated_completion
@@ -59,7 +61,8 @@ def report_submit():
     created = datetime.utcnow()
     tier, target_hours = classify(category, sub_issue, description)
     incident = Incident(
-        code=f"pending-{uuid.uuid4().hex}",
+        # Keep the temporary value within the database column's String(20) limit.
+        code=f"P-{uuid.uuid4().hex[:12]}",
         category=category,
         sub_issue=sub_issue,
         department=CATEGORIES[category]["department"],
@@ -76,12 +79,22 @@ def report_submit():
         created_at=created,
         estimated_completion=estimated_completion(created, target_hours),
     )
-    db.session.add(incident)
-    db.session.flush()
-    incident.code = f"CIV-{incident.id:04d}"
-    db.session.add(StatusEvent(incident_id=incident.id, status="Reported",
-                               note="Report submitted by citizen", actor="citizen"))
-    db.session.commit()
+    try:
+        db.session.add(incident)
+        db.session.flush()
+        incident.code = f"CIV-{incident.id:04d}"
+        db.session.add(StatusEvent(incident_id=incident.id, status="Reported",
+                                   note="Report submitted by citizen", actor="citizen"))
+        db.session.commit()
+    except SQLAlchemyError:
+        db.session.rollback()
+        logging.exception("Could not save citizen report")
+        return render_template(
+            "report.html",
+            categories=CATEGORIES,
+            errors=["We couldn't save your report right now. Please try again shortly."],
+            form=request.form,
+        ), 503
     return render_template("confirmation.html", incident=incident)
 
 

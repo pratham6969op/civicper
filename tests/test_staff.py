@@ -68,3 +68,7 @@ def test_citizen_submission_reaches_confirmation(app, client):
     })
     assert response.status_code == 200
     assert b"Report submitted" in response.data
+    with app.app_context():
+        incident = Incident.query.filter_by(address="JM Road, Pune").one()
+        assert incident.code.startswith("CIV-")
+        assert len(incident.code) <= 20

@@ -314,3 +314,15 @@ footer { color:var(--muted); border-top:1px solid rgba(219,231,236,.8); }
   .category-card:last-child { grid-column:1/-1; }
   .track-search { border-radius:16px; }
 }
+
+.staff-login-help {
+  margin-top:1rem;
+  color:var(--muted);
+  font-size:.88rem;
+  line-height:1.6;
+  border-top:1px solid var(--line);
+  padding-top:.8rem;
+}
+.demo-logins { margin-top:.8rem; font-size:.86rem; }
+.demo-logins summary { cursor:pointer; min-height:44px; display:flex; align-items:center; color:var(--primary); font-weight:800; }
+.demo-logins div { padding:.55rem 0; border-top:1px solid var(--line); }

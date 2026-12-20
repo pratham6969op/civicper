@@ -1,4 +1,5 @@
 from datetime import datetime
+import uuid
 from flask import Blueprint, render_template, request, jsonify, flash, redirect, url_for
 from .models import db, Incident, StatusEvent
 from .config import CATEGORIES
@@ -58,7 +59,7 @@ def report_submit():
     created = datetime.utcnow()
     tier, target_hours = classify(category, sub_issue, description)
     incident = Incident(
-        code="TEMP",
+        code=f"pending-{uuid.uuid4().hex}",
         category=category,
         sub_issue=sub_issue,
         department=CATEGORIES[category]["department"],

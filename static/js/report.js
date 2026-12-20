@@ -42,11 +42,14 @@
     const file = photoInput.files[0];
     if (!file) return;
     const compressed = await compressImage(file);
-    const dt = new DataTransfer();
-    dt.items.add(compressed);
-    photoInput.files = dt.files;
+    if (window.DataTransfer) {
+      const dt = new DataTransfer();
+      dt.items.add(compressed);
+      photoInput.files = dt.files;
+    }
     preview.innerHTML = "";
     const img = document.createElement("img"); img.src = URL.createObjectURL(compressed); preview.appendChild(img);
+    setTimeout(() => showStep(2), 450);
   });
   videoInput.addEventListener("change", () => {
     const file = videoInput.files[0];
@@ -57,6 +60,16 @@
       return;
     }
     preview.innerHTML = "";
+    const video = document.createElement("video");
+    video.src = URL.createObjectURL(file);
+    video.controls = true;
+    preview.appendChild(video);
+    setTimeout(() => showStep(2), 450);
+  });
+  form.addEventListener("submit", () => {
+    const submit = document.getElementById("submit-report");
+    submit.disabled = true;
+    submit.textContent = "Publishing report...";
   });
   function compressImage(file) {
     return new Promise(resolve => {

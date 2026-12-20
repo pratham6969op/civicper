@@ -31,7 +31,7 @@
       <h1>Choose a category</h1>
       <div id="ai-suggestion" class="alert" hidden></div>
       <div class="category-grid">
-        {% set icons = {'Roads':'🛣️','Water':'💧','Electricity':'⚡','Sanitation':'🗑️','Other':'📍'} %}
+        {% set icons = {'Roads':'🛣️','Water':'💧','Electricity':'⚡','Sanitation':'🗑️','Parks & Trees':'🌳','Traffic':'🚦','Public Transport':'🚌','Public Safety':'🚨','Animals':'🐕','Property Damage':'🏗️','Other':'📍'} %}
         {% for name in categories %}
         <button type="button" class="category-card" data-category="{{ name }}"><span>{{ icons[name] }}</span><strong>{{ name }}</strong></button>
         {% endfor %}

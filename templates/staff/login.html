@@ -11,6 +11,15 @@
     <label for="password">Password</label>
     <input id="password" name="password" type="password" autocomplete="current-password" required>
     <button class="primary full" type="submit">Login</button>
+    <p class="staff-login-help">Each department account can see and manage only incidents assigned to that department. The super-admin account can access every department.</p>
+    <details class="demo-logins">
+      <summary>View demo staff accounts</summary>
+      <div><strong>Super admin</strong><br><code>admin / admin123</code></div>
+      <div><strong>Electricity</strong><br><code>electricity / elec123</code></div>
+      <div><strong>Water</strong><br><code>water / water123</code></div>
+      <div><strong>Roads</strong><br><code>roads / roads123</code></div>
+      <div><strong>Sanitation</strong><br><code>sanitation / sanit123</code></div>
+    </details>
   </form>
 </div>
 {% endblock %}

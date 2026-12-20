@@ -54,3 +54,17 @@ def test_cannot_complete_without_photo(app, client, seed_users):
                            data={"_csrf_token": "unused", "action": "complete"},
                            content_type="multipart/form-data")
     assert response.status_code == 400
+
+
+def test_citizen_submission_reaches_confirmation(app, client):
+    response = client.post("/report/submit", data={
+        "_csrf_token": "unused",
+        "category": "Traffic",
+        "sub_issue": "traffic signal not working",
+        "description": "Traffic signal has not worked since yesterday.",
+        "address": "JM Road, Pune",
+        "latitude": "18.5314",
+        "longitude": "73.8446",
+    })
+    assert response.status_code == 200
+    assert b"Report submitted" in response.data

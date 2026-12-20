@@ -9,7 +9,7 @@ def upload_file(file_storage, folder="reports"):
     supabase_url = os.environ.get("SUPABASE_URL")
     service_key = os.environ.get("SUPABASE_SERVICE_KEY")
     if not supabase_url or not service_key:
-        raise RuntimeError("SUPABASE_URL and SUPABASE_SERVICE_KEY are required to upload files")
+        return None
 
     extension = os.path.splitext(file_storage.filename)[1].lower() or ".jpg"
     object_name = f"{folder}/{uuid.uuid4().hex}{extension}"

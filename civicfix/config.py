@@ -42,6 +42,60 @@ CATEGORIES = {
             ("drain blockage", "medium"),
         ],
     },
+    "Parks & Trees": {
+        "department": "sanitation",
+        "sub_issues": [
+            ("fallen tree", "high"),
+            ("damaged park bench", "medium"),
+            ("overgrown vegetation", "medium"),
+            ("park rubbish", "medium"),
+        ],
+    },
+    "Traffic": {
+        "department": "roads",
+        "sub_issues": [
+            ("traffic signal not working", "high"),
+            ("missing road sign", "medium"),
+            ("illegal roadside obstruction", "low"),
+            ("damaged zebra crossing", "medium"),
+        ],
+    },
+    "Public Transport": {
+        "department": "roads",
+        "sub_issues": [
+            ("bus stop damaged", "medium"),
+            ("bus shelter not working", "medium"),
+            ("road encroachment", "medium"),
+            ("transport infrastructure damage", "high"),
+        ],
+    },
+    "Public Safety": {
+        "department": "electricity",
+        "sub_issues": [
+            ("open manhole", "critical"),
+            ("dangerous building structure", "critical"),
+            ("public accident hazard", "high"),
+            ("broken safety railing", "high"),
+        ],
+    },
+    "Animals": {
+        "department": "sanitation",
+        "sub_issues": [
+            ("stray animal on road", "high"),
+            ("injured animal", "high"),
+            ("dead animal", "medium"),
+            ("animal nuisance", "medium"),
+        ],
+    },
+    "Property Damage": {
+        "department": "roads",
+        "sub_issues": [
+            ("damaged boundary wall", "medium"),
+            ("broken public property", "medium"),
+            ("graffiti or vandalism", "low"),
+            ("collapsed pavement", "high"),
+        ],
+    },
     "Other": {
         "department": "roads",
         "sub_issues": [("anything else", "low")],

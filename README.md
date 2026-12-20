@@ -29,7 +29,7 @@ On PowerShell, load `.env` values before running commands, or set them in your e
 
 ## Environment variables
 
-- `DATABASE_URL`: Supabase pooled Postgres connection string. Without it, local SQLite is used.
+- `DATABASE_URL`: Supabase pooled Postgres connection string. Without it, local SQLite is used. If the password contains reserved URL characters (such as `@`, `:`, `/`, or `#`), percent-encode them before inserting the password into the URI.
 - `SECRET_KEY`: long random value used to sign Flask sessions.
 - `SUPABASE_URL`: Supabase project URL.
 - `SUPABASE_SERVICE_KEY`: Supabase service-role key used for server-side uploads.
@@ -41,7 +41,7 @@ On PowerShell, load `.env` values before running commands, or set them in your e
 3. Use the project's pooled connection string for `DATABASE_URL` (standard `postgresql://` and `postgres://` URLs are supported).
 4. Use the project URL and service-role key for upload environment variables.
 5. Run `flask --app app init-db` once, then `flask --app app seed-demo` locally.
-6. Run `flask --app app check-db` with the same `DATABASE_URL` to check connectivity and confirm the tables exist.
+6. Run `flask --app app check-db` with the same `DATABASE_URL` to check connectivity and confirm the tables exist. This command does not print the database credentials.
 
 Do not run migrations or create tables at request time.
 

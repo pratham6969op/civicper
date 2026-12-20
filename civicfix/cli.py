@@ -1,5 +1,7 @@
 from datetime import datetime, timedelta
+import click
 from werkzeug.security import generate_password_hash
+from sqlalchemy.engine import make_url
 from sqlalchemy import inspect
 from sqlalchemy.exc import SQLAlchemyError
 from .models import db, User, Resource, Incident, StatusEvent
@@ -14,16 +16,24 @@ def register_cli(app):
 
     @app.cli.command("check-db")
     def check_db():
+        database_url = make_url(app.config["SQLALCHEMY_DATABASE_URI"])
+        if database_url.drivername.startswith("postgresql") and (
+            not database_url.host or database_url.host.startswith("@")
+        ):
+            raise click.ClickException(
+                "DATABASE_URL appears malformed. Copy the full Supabase connection URI; "
+                "URL-encode any special characters in the password. Do not share the URI."
+            )
         try:
             with db.engine.connect() as connection:
                 tables = set(inspect(connection).get_table_names())
         except SQLAlchemyError as exc:
-            raise RuntimeError(f"Database connection failed: {exc}") from exc
+            raise click.ClickException(f"Database connection failed: {exc}") from exc
 
         required_tables = {"user", "incident", "status_event", "resource", "assignment"}
         missing_tables = required_tables - tables
         if missing_tables:
-            raise RuntimeError(
+            raise click.ClickException(
                 "Database is reachable, but tables are missing: "
                 + ", ".join(sorted(missing_tables))
                 + ". Run `flask --app app init-db` against this DATABASE_URL."

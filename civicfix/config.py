@@ -4,6 +4,15 @@ from datetime import timedelta
 
 DEPARTMENTS = ("electricity", "water", "roads", "sanitation")
 
+
+def normalize_database_url(database_url):
+    if database_url.startswith("postgres://"):
+        return database_url.replace("postgres://", "postgresql+psycopg://", 1)
+    if database_url.startswith("postgresql://"):
+        return database_url.replace("postgresql://", "postgresql+psycopg://", 1)
+    return database_url
+
+
 CATEGORIES = {
     "Roads": {
         "department": "roads",
@@ -106,6 +115,8 @@ CATEGORIES = {
 class Config:
     SECRET_KEY = os.environ.get("SECRET_KEY", "local-development-only-change-me")
     database_url = os.environ.get("DATABASE_URL")
+    if database_url:
+        database_url = normalize_database_url(database_url)
     SQLALCHEMY_DATABASE_URI = database_url or "sqlite:///civicfix.db"
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SQLALCHEMY_ENGINE_OPTIONS = {

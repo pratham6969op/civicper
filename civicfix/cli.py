@@ -1,5 +1,7 @@
 from datetime import datetime, timedelta
 from werkzeug.security import generate_password_hash
+from sqlalchemy import inspect
+from sqlalchemy.exc import SQLAlchemyError
 from .models import db, User, Resource, Incident, StatusEvent
 from .priority import classify, estimated_completion
 
@@ -9,6 +11,24 @@ def register_cli(app):
     def init_db():
         db.create_all()
         print("Database tables created.")
+
+    @app.cli.command("check-db")
+    def check_db():
+        try:
+            with db.engine.connect() as connection:
+                tables = set(inspect(connection).get_table_names())
+        except SQLAlchemyError as exc:
+            raise RuntimeError(f"Database connection failed: {exc}") from exc
+
+        required_tables = {"user", "incident", "status_event", "resource", "assignment"}
+        missing_tables = required_tables - tables
+        if missing_tables:
+            raise RuntimeError(
+                "Database is reachable, but tables are missing: "
+                + ", ".join(sorted(missing_tables))
+                + ". Run `flask --app app init-db` against this DATABASE_URL."
+            )
+        print("Database connection and CivicFix tables are ready.")
 
     @app.cli.command("seed-demo")
     def seed_demo():

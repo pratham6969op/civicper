@@ -38,9 +38,10 @@ On PowerShell, load `.env` values before running commands, or set them in your e
 
 1. Create a Supabase project.
 2. Create a public Storage bucket named `reports`.
-3. Use the project's pooled connection string for `DATABASE_URL`.
+3. Use the project's pooled connection string for `DATABASE_URL` (standard `postgresql://` and `postgres://` URLs are supported).
 4. Use the project URL and service-role key for upload environment variables.
 5. Run `flask --app app init-db` once, then `flask --app app seed-demo` locally.
+6. Run `flask --app app check-db` with the same `DATABASE_URL` to check connectivity and confirm the tables exist.
 
 Do not run migrations or create tables at request time.
 

@@ -1,5 +1,5 @@
 import os
-from flask import Flask, abort, redirect, request, session
+from flask import Flask, abort, redirect, request, session, send_from_directory
 from .config import Config
 from .models import db
 
@@ -11,6 +11,16 @@ def create_app(config=None):
         app.config.update(config)
 
     db.init_app(app)
+
+    @app.after_request
+    def add_asset_headers(response):
+        if request.path.startswith("/static/"):
+            response.headers["Cache-Control"] = "public, max-age=0, must-revalidate"
+        return response
+
+    @app.route("/static/<path:filename>")
+    def serve_static(filename):
+        return send_from_directory(app.static_folder, filename)
 
     from .routes_public import public_bp
     from .routes_staff import staff_bp

@@ -1,0 +1,16 @@
+{% extends "staff/base_staff.html" %}
+{% block title %}Staff login · CivicFix{% endblock %}
+{% block content %}
+<div class="login-shell">
+  <form class="login-card" method="post">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+    <h1>Staff login</h1>
+    {% if error %}<div class="alert error" role="alert">{{ error }}</div>{% endif %}
+    <label for="username">Username</label>
+    <input id="username" name="username" autocomplete="username" required>
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required>
+    <button class="primary full" type="submit">Login</button>
+  </form>
+</div>
+{% endblock %}

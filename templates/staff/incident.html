@@ -1,0 +1,45 @@
+{% extends "staff/base_staff.html" %}
+{% block title %}{{ incident.code }} · CivicFix Staff{% endblock %}
+{% block head %}<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">{% endblock %}
+{% block content %}
+<div class="staff-container incident-layout">
+  {% if error %}<div class="alert error" role="alert">{{ error }}</div>{% endif %}
+  <div class="incident-main">
+    <div class="detail-heading"><div><p class="eyebrow">{{ incident.code }}</p><h1>{{ incident.sub_issue }}</h1></div><span class="tier-badge {{ incident.tier }}">{{ incident.tier }}</span></div>
+    <p><strong>Status:</strong> {{ incident.status }}</p><p><strong>Address:</strong> {{ incident.address }}</p>
+    <p><strong>Description:</strong> {{ incident.description }}</p>
+    <p><strong>Estimated completion:</strong> {{ incident.estimated_completion.strftime('%d %b %Y, %I:%M %p') }}</p>
+    {% if incident.reporter_name or incident.reporter_phone %}<div class="detail-card"><h2>Reporter contact</h2>{% if incident.reporter_name %}<p>{{ incident.reporter_name }}</p>{% endif %}{% if incident.reporter_phone %}<p>{{ incident.reporter_phone }}</p>{% endif %}</div>{% endif %}
+    <div class="before-after">
+      {% if incident.photo_url %}<figure><strong>Citizen photo</strong><img src="{{ incident.photo_url }}" alt="Citizen submitted photo"></figure>{% else %}<figure class="placeholder"><strong>Citizen photo</strong><span>No photo submitted</span></figure>{% endif %}
+      {% if incident.completion_photo_url %}<figure><strong>Completion photo</strong><img src="{{ incident.completion_photo_url }}" alt="Completion photo"></figure>{% endif %}
+    </div>
+    {% if incident.latitude and incident.longitude %}<div id="incident-map" data-lat="{{ incident.latitude }}" data-lon="{{ incident.longitude }}"></div>{% endif %}
+    <section class="detail-card"><h2>Timeline</h2><div class="timeline">{% for event in events %}<article><strong>{{ event.status }}</strong><span>{{ event.created_at.strftime('%d %b %Y, %I:%M %p') }} · {{ event.actor }}</span>{% if event.note %}<p>{{ event.note }}</p>{% endif %}</article>{% endfor %}</div></section>
+  </div>
+  <aside class="action-panel">
+    {% if incident.status == 'Reported' %}
+      <h2>Verify or reject</h2>
+      <form method="post"><input type="hidden" name="_csrf_token" value="{{ csrf_token }}"><input type="hidden" name="action" value="verify"><button class="primary full" type="submit">Verify</button></form>
+      <form method="post"><input type="hidden" name="_csrf_token" value="{{ csrf_token }}"><input type="hidden" name="action" value="reject"><label for="reason">Rejection reason</label><textarea id="reason" name="reason" required></textarea><button class="danger full" type="submit">Reject (false/duplicate)</button></form>
+    {% elif incident.status == 'Verified' %}
+      <h2>Assign resources</h2>
+      <form method="post"><input type="hidden" name="_csrf_token" value="{{ csrf_token }}"><input type="hidden" name="action" value="assign">{% for r in resources %}<label class="checkbox-row"><input type="checkbox" name="resource_ids" value="{{ r.id }}"> {{ r.name }}</label>{% else %}<p>No available resources.</p>{% endfor %}<button class="primary full" type="submit">Assign selected</button></form>
+    {% elif incident.status == 'Resources Assigned' %}
+      <h2>Start work</h2>
+      <form method="post"><input type="hidden" name="_csrf_token" value="{{ csrf_token }}"><input type="hidden" name="action" value="start"><button class="primary full" type="submit">Start work</button></form>
+    {% elif incident.status == 'Work In Progress' %}
+      <h2>Complete work</h2>
+      <form method="post" enctype="multipart/form-data"><input type="hidden" name="_csrf_token" value="{{ csrf_token }}"><input type="hidden" name="action" value="complete"><label for="completion_photo">Completion photo (required)</label><input id="completion_photo" name="completion_photo" type="file" accept="image/*" capture="environment" required><label for="completion_note">Completion note</label><textarea id="completion_note" name="completion_note"></textarea><button class="primary full" type="submit">Mark completed</button></form>
+    {% endif %}
+    {% if current_user().role == 'super_admin' %}
+      <div class="admin-controls"><h2>Super admin</h2>
+        <form method="post"><input type="hidden" name="_csrf_token" value="{{ csrf_token }}"><input type="hidden" name="action" value="reassign"><label>Department<select name="department">{% for d in departments %}<option value="{{ d }}" {% if d == incident.department %}selected{% endif %}>{{ d }}</option>{% endfor %}</select></label><button class="secondary full" type="submit">Reassign</button></form>
+        <form method="post"><input type="hidden" name="_csrf_token" value="{{ csrf_token }}"><input type="hidden" name="action" value="tier"><label>Tier<select name="tier">{% for t in ['critical','high','medium','low'] %}<option value="{{ t }}" {% if t == incident.tier %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label><label>Note<input name="note"></label><button class="secondary full" type="submit">Change tier</button></form>
+      </div>
+    {% endif %}
+  </aside>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="{{ url_for('static', filename='js/staff-incident.js') }}"></script>
+{% endblock %}

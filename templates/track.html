@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Track report · CivicFix{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="track-search">
+    <h1>Track a report</h1>
+    <form action="{{ url_for('public.track') }}" method="get" onsubmit="event.preventDefault(); window.location='/track/'+document.getElementById('track-code').value.trim();">
+      <label for="track-code">Ticket ID</label>
+      <div class="search-row"><input id="track-code" value="{{ code or '' }}" placeholder="CIV-0001"><button class="primary" type="submit">Track</button></div>
+    </form>
+  </div>
+  {% if not_found %}<div class="alert error">No report found for {{ code }}.</div>{% endif %}
+  {% if incident %}
+  <div id="track-data" data-code="{{ incident.code }}">
+    <article class="detail-card">
+      <div class="detail-heading"><div><p class="eyebrow">{{ incident.code }}</p><h2>{{ incident.sub_issue }}</h2></div><span class="tier-badge {{ incident.tier }}">{{ incident.tier }}</span></div>
+      <p><strong>Location:</strong> {{ incident.address }}</p>
+      <p><strong>Estimated completion:</strong> <span id="eta">{{ incident.estimated_completion.strftime('%d %b %Y, %I:%M %p') }}</span></p>
+      {% if incident.status == 'Rejected' %}<div class="alert error"><strong>Rejected</strong><br>{{ incident.rejected_reason }}</div>{% endif %}
+      <div id="status-stepper" class="status-stepper" aria-label="Progress"></div>
+    </article>
+    <div class="before-after">
+      {% if incident.photo_url %}<figure><strong>Before</strong><img src="{{ incident.photo_url }}" alt="Before photo"></figure>{% else %}<figure class="placeholder"><strong>Before</strong><span>No photo submitted</span></figure>{% endif %}
+      {% if incident.status == 'Completed' and incident.completion_photo_url %}<figure><strong>After</strong><img src="{{ incident.completion_photo_url }}" alt="Completed work photo"></figure>{% endif %}
+    </div>
+    <section class="detail-card"><h2>Timeline</h2><div id="timeline" class="timeline"></div></section>
+  </div>
+  {% else %}
+  <section id="recent-reports" class="detail-card"><h2>Your recent reports</h2><div id="recent-list" class="muted">No recent reports on this device.</div></section>
+  {% endif %}
+</div>
+<script src="{{ url_for('static', filename='js/track.js') }}"></script>
+{% endblock %}

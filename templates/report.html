@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Report a civic issue · CivicFix{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+{% endblock %}
+{% block content %}
+<div class="container report-shell">
+  <div class="progress-steps" aria-label="Report progress">
+    <span class="active" data-step-indicator="1">1 Photo</span><span data-step-indicator="2">2 Category</span><span data-step-indicator="3">3 Location</span><span data-step-indicator="4">4 Details</span>
+  </div>
+  {% if errors %}<div class="alert error" role="alert">{% for error in errors %}<div>{{ error }}</div>{% endfor %}</div>{% endif %}
+  <form id="report-form" action="{{ url_for('public.report_submit') }}" method="post" enctype="multipart/form-data">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" id="latitude" name="latitude" value="{{ form.latitude if form else '' }}">
+    <input type="hidden" id="longitude" name="longitude" value="{{ form.longitude if form else '' }}">
+
+    <section class="report-step active" data-step="1">
+      <p class="eyebrow">Step 1 of 4</p>
+      <h1>Add a photo or video</h1>
+      <p class="muted">A clear photo helps authorities act faster.</p>
+      <div class="upload-grid">
+        <label class="upload-card"><span class="upload-icon">📷</span><strong>Upload photo</strong><input id="photo-input" type="file" name="photo" accept="image/*" capture="environment"></label>
+        <label class="upload-card"><span class="upload-icon">🎥</span><strong>Upload video</strong><input id="video-input" type="file" name="video" accept="video/*"></label>
+      </div>
+      <div id="media-preview" class="preview"></div>
+      <button type="button" class="secondary full" data-next="2">Continue without photo</button>
+    </section>
+
+    <section class="report-step" data-step="2">
+      <p class="eyebrow">Step 2 of 4</p>
+      <h1>Choose a category</h1>
+      <div id="ai-suggestion" class="alert" hidden></div>
+      <div class="category-grid">
+        {% set icons = {'Roads':'🛣️','Water':'💧','Electricity':'⚡','Sanitation':'🗑️','Other':'📍'} %}
+        {% for name in categories %}
+        <button type="button" class="category-card" data-category="{{ name }}"><span>{{ icons[name] }}</span><strong>{{ name }}</strong></button>
+        {% endfor %}
+      </div>
+      <input type="hidden" id="category" name="category" value="{{ form.category if form else '' }}">
+      <div id="sub-issues" class="choice-list"></div>
+      <input type="hidden" id="sub_issue" name="sub_issue" value="{{ form.sub_issue if form else '' }}">
+      <div class="step-actions"><button type="button" class="secondary" data-back="1">Back</button><button type="button" class="primary" data-next="3">Continue</button></div>
+    </section>
+
+    <section class="report-step" data-step="3">
+      <p class="eyebrow">Step 3 of 4</p>
+      <h1>Pin the exact location</h1>
+      <button type="button" id="location-button" class="primary full">Use my live location</button>
+      <div id="location-message" class="muted" role="status"></div>
+      <div id="map" aria-label="Issue location map"></div>
+      <label for="address">Address</label>
+      <input id="address" name="address" value="{{ form.address if form else '' }}" required>
+      <div class="step-actions"><button type="button" class="secondary" data-back="2">Back</button><button type="button" class="primary" data-next="4">Continue</button></div>
+    </section>
+
+    <section class="report-step" data-step="4">
+      <p class="eyebrow">Step 4 of 4</p>
+      <h1>Describe the issue</h1>
+      <label for="description">Description <span aria-hidden="true">*</span></label>
+      <textarea id="description" name="description" minlength="10" required>{{ form.description if form else '' }}</textarea>
+      <label for="reporter_name">Name (optional)</label>
+      <input id="reporter_name" name="reporter_name" value="{{ form.reporter_name if form else '' }}">
+      <label for="reporter_phone">Mobile number (optional)</label>
+      <input id="reporter_phone" name="reporter_phone" inputmode="numeric" maxlength="10" value="{{ form.reporter_phone if form else '' }}">
+      <p class="privacy-note">Name and phone are visible only to municipal authorities.</p>
+      <div class="step-actions"><button type="button" class="secondary" data-back="3">Back</button><button type="submit" class="primary" id="submit-report">Submit report</button></div>
+    </section>
+  </form>
+</div>
+<script id="category-data" type="application/json">{{ categories | tojson }}</script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="{{ url_for('static', filename='js/report.js') }}"></script>
+{% endblock %}

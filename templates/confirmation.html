@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Report submitted · CivicFix{% endblock %}
+{% block content %}
+<div class="container confirmation">
+  <div class="success-icon">✓</div>
+  <p class="eyebrow">Report submitted</p>
+  <h1>Your ticket ID</h1>
+  <button class="ticket-code" id="copy-ticket" data-code="{{ incident.code }}" title="Copy ticket ID">{{ incident.code }}</button>
+  <p id="copy-message" class="muted" aria-live="polite"></p>
+  <div><span class="tier-badge {{ incident.tier }}">{{ incident.tier }}</span></div>
+  <p><strong>Estimated completion:</strong><br>{{ incident.estimated_completion.strftime('%d %b %Y, %I:%M %p') }}</p>
+  <a class="primary full" href="{{ url_for('public.track', code=incident.code) }}">Track this report</a>
+</div>
+<script src="{{ url_for('static', filename='js/confirmation.js') }}"></script>
+{% endblock %}

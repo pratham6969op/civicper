@@ -1,0 +1,56 @@
+from datetime import datetime, timedelta
+from flask import session
+from civicfix.models import db, User, Incident, StatusEvent
+from civicfix.priority import estimated_completion
+from werkzeug.security import generate_password_hash
+
+
+def create_incident(app, department="electricity", status="Reported"):
+    with app.app_context():
+        i = Incident(code="CIV-TEST", category="Electricity", sub_issue="streetlight not working",
+                     department=department, description="Streetlight not working at night",
+                     tier="medium", status=status, address="Pune",
+                     latitude=18.52, longitude=73.85, created_at=datetime.utcnow(),
+                     estimated_completion=datetime.utcnow() + timedelta(hours=36))
+        db.session.add(i)
+        db.session.commit()
+        return i.id
+
+
+def login(client, username):
+    passwords = {"admin": "admin123", "water": "water123"}
+    password = passwords[username]
+    return client.post("/staff/login", data={"username": username, "password": password})
+
+
+def test_department_scoping(app, client, seed_users):
+    incident_id = create_incident(app)
+    with client.application.app_context():
+        pass
+    login(client, "water")
+    response = client.get("/staff/incidents/CIV-TEST")
+    assert response.status_code == 403
+
+
+def test_super_admin_scope(app, client, seed_users):
+    create_incident(app)
+    login(client, "admin")
+    response = client.get("/staff/incidents/CIV-TEST")
+    assert response.status_code == 200
+
+
+def test_cannot_assign_before_verify(app, client, seed_users):
+    incident_id = create_incident(app, department="water")
+    login(client, "water")
+    response = client.post("/staff/incidents/CIV-TEST",
+                           data={"_csrf_token": "unused", "action": "assign", "resource_ids": ["1"]})
+    assert response.status_code == 400
+
+
+def test_cannot_complete_without_photo(app, client, seed_users):
+    incident_id = create_incident(app, department="water", status="Work In Progress")
+    login(client, "water")
+    response = client.post("/staff/incidents/CIV-TEST",
+                           data={"_csrf_token": "unused", "action": "complete"},
+                           content_type="multipart/form-data")
+    assert response.status_code == 400

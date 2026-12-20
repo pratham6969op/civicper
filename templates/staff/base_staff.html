@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}CivicFix Staff{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body class="staff-body">
+  {% if session.user_id %}
+  <header class="staff-header">
+    <a class="brand" href="{{ url_for('staff.dashboard') }}">CivicFix Staff</a>
+    <nav>
+      <a href="{{ url_for('staff.dashboard') }}">Dashboard</a>
+      <a href="{{ url_for('staff.resources') }}">Resources</a>
+      <form method="post" action="{{ url_for('staff.logout') }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token }}"><button class="link-button" type="submit">Logout</button></form>
+    </nav>
+  </header>
+  {% endif %}
+  <main>{% block content %}{% endblock %}</main>
+</body>
+</html>

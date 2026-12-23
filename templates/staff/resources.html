@@ -45,7 +45,7 @@
   <div class="table-card" style="display:block">
     <table class="data-table">
       <thead>
-        <tr><th>Name</th><th>Type</th><th>Department</th><th>Status</th><th>Manage</th></tr>
+        <tr><th>Name</th><th>Type</th><th>Department</th><th>Rating</th><th>Status</th><th>Manage</th></tr>
       </thead>
       <tbody>
         {% for r in resources %}
@@ -53,6 +53,7 @@
           <td><strong>{{ r.name }}</strong></td>
           <td class="muted">{{ r.type }}</td>
           <td style="text-transform:capitalize">{{ r.department }}</td>
+          <td><span class="score-badge {{ rating_band(r.avg_rating) }}">★ {{ '%.1f'|format(r.avg_rating) if r.avg_rating is not none else 'New' }}{% if r.avg_rating is not none %}/10{% endif %}</span></td>
           <td><span class="status-pill is-{{ r.status }}">{{ r.status }}</span></td>
           <td>
             <div class="resource-actions">
@@ -75,7 +76,7 @@
           </td>
         </tr>
         {% else %}
-        <tr><td colspan="5" class="muted" style="text-align:center;padding:2rem">No resources found.</td></tr>
+        <tr><td colspan="6" class="muted" style="text-align:center;padding:2rem">No resources found.</td></tr>
         {% endfor %}
       </tbody>
     </table>

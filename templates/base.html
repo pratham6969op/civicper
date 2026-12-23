@@ -34,21 +34,42 @@
         <a href="{{ url_for('public.home') }}" class="{% if request.endpoint == 'public.home' %}is-active{% endif %}">Home</a>
         <a href="{{ url_for('public.report') }}" class="{% if request.endpoint in ('public.report', 'public.report_submit') %}is-active{% endif %}">Report</a>
         <a href="{{ url_for('public.track') }}" class="{% if request.endpoint == 'public.track' %}is-active{% endif %}">Track</a>
+        <a href="{{ url_for('public.credibility_board') }}" class="{% if request.endpoint == 'public.credibility_board' %}is-active{% endif %}">Credibility</a>
+        {% if session.citizen_id %}
+        <a href="{{ url_for('public.citizen_account') }}" class="{% if request.endpoint == 'public.citizen_account' %}is-active{% endif %}">My Score</a>
+        {% endif %}
         {% if session.user_id %}
         <a href="{{ url_for('staff.dashboard') }}">Dashboard</a>
         {% else %}
-        <a href="{{ url_for('staff.login') }}">Staff Portal</a>
+        <a href="{{ url_for('staff.login') }}">Staff</a>
         {% endif %}
       </nav>
       <div class="topbar-actions">
         {{ theme_toggle() }}
+        {% if session.citizen_id %}
         <a href="{{ url_for('public.report') }}" class="btn btn-primary btn-sm nav-cta-desktop">Report Issue</a>
+        {% else %}
+        <a href="{{ url_for('public.citizen_login', next=url_for('public.report')) }}" class="btn btn-primary btn-sm nav-cta-desktop">OTP Login</a>
+        {% endif %}
       </div>
     </div>
   </header>
   {% endblock %}
 
-  <main>{% block content %}{% endblock %}</main>
+  <main>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+      <div class="container mt-2">
+        {% for category, message in messages %}
+        <div class="alert {{ category if category in ('error', 'success', 'info', 'warn') else 'info' }}" role="status">
+          <span>{{ message }}</span>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
 
   {% block footer %}
   <footer class="site-footer">
@@ -57,6 +78,7 @@
       <div class="footer-links">
         <a href="{{ url_for('public.report') }}">Report</a>
         <a href="{{ url_for('public.track') }}">Track</a>
+        <a href="{{ url_for('public.credibility_board') }}">Credibility</a>
         <a href="{{ url_for('staff.dashboard') if session.user_id else url_for('staff.login') }}">Staff Portal</a>
       </div>
     </div>
@@ -75,13 +97,13 @@
       </span>
       <span>Report</span>
     </a>
-    <a href="{{ url_for('public.track') }}" class="{% if request.endpoint == 'public.track' %}is-active{% endif %}">
-      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-      <span>Track</span>
+    <a href="{{ url_for('public.credibility_board') }}" class="{% if request.endpoint == 'public.credibility_board' %}is-active{% endif %}">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/></svg>
+      <span>Scores</span>
     </a>
-    <a href="{{ url_for('staff.dashboard') if session.user_id else url_for('staff.login') }}">
-      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/></svg>
-      <span>Staff</span>
+    <a href="{{ url_for('public.citizen_account') if session.citizen_id else url_for('public.track') }}" class="{% if request.endpoint in ('public.citizen_account', 'public.track') %}is-active{% endif %}">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>
+      <span>{{ 'My Score' if session.citizen_id else 'Track' }}</span>
     </a>
   </nav>
   {% endblock %}

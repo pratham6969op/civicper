@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}My Credibility · CivicFix{% endblock %}
+
+{% block content %}
+<div class="container-narrow track-page">
+  <section class="card mb-2">
+    <div class="row-between">
+      <div style="display:flex;align-items:center;gap:1rem">
+        <div class="rating-ring {{ tone }}">
+          <div>{{ '%.1f'|format(citizen.avg_rating) if citizen.avg_rating is not none else '—' }}<small>/ 10</small></div>
+        </div>
+        <div>
+          <span class="pill pill-brand">{{ standing }}</span>
+          <h1 class="mt-1" style="font-size:1.5rem">{{ citizen.name or 'Verified Citizen' }}</h1>
+          <p class="mono small muted">+91 {{ citizen.phone }}</p>
+        </div>
+      </div>
+      <form method="post" action="{{ url_for('public.citizen_logout') }}">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="btn btn-secondary btn-sm">Sign out</button>
+      </form>
+    </div>
+
+    <div class="kpi-grid mt-2" style="margin-bottom:0;grid-template-columns:repeat(3,1fr)">
+      <div class="info-tile"><small>Reports filed</small><strong>{{ citizen.reports_count }}</strong></div>
+      <div class="info-tile"><small>Scored events</small><strong>{{ citizen.rating_count }}</strong></div>
+      <div class="info-tile"><small>False flags</small><strong style="{% if citizen.false_reports_count %}color:var(--critical){% endif %}">{{ citizen.false_reports_count }}</strong></div>
+    </div>
+
+    <div class="mt-2">
+      <a href="{{ url_for('public.report') }}" class="btn btn-primary btn-block">+ File a new report</a>
+    </div>
+  </section>
+
+  <section class="stack">
+    <div class="row-between">
+      <h2>Your reports &amp; scores</h2>
+      <a href="{{ url_for('public.credibility_board') }}" class="small" style="font-weight:700">How scoring works →</a>
+    </div>
+
+    {% for i in incidents %}
+    {% set ev = events_by_incident.get(i.id) %}
+    <article class="card">
+      <div class="detail-top">
+        <div>
+          <a href="{{ url_for('public.track', code=i.code) }}" class="ticket-chip">{{ i.code }}</a>
+          <h3 class="mt-1" style="text-transform:capitalize">{{ i.sub_issue }}</h3>
+          <p class="small muted">{{ i.address }}</p>
+        </div>
+        <div style="text-align:right">
+          <span class="status-pill">{{ i.status }}</span>
+          {% if ev %}
+          <div class="mt-1"><span class="score-badge {{ rating_band(ev.score) }}">You: {{ '%.1f'|format(ev.score) }}/10</span></div>
+          {% endif %}
+        </div>
+      </div>
+
+      {% if i.admin_score is not none %}
+      <div class="row-between mt-1 small muted">
+        <span>Admin handling score: <strong style="color:var(--ink)">{{ '%.1f'|format(i.admin_score) }}/10</strong></span>
+        {% if i.team_score is not none %}<span>Team rating: <strong style="color:var(--ink)">★ {{ '%.1f'|format(i.team_score) }}/10</strong></span>{% endif %}
+      </div>
+      {% endif %}
+
+      {% if ev and ev.breakdown %}
+      <details class="demo-box">
+        <summary>View your score breakdown ({{ ev.summary }})</summary>
+        <div class="cred-breakdown">
+          {% for row in ev.breakdown %}
+          <div class="cred-row">
+            <div class="cred-row-top">
+              <span>{{ row.label }}</span>
+              <span class="mono">{{ '%.1f'|format(row.points) }} / {{ '%.1f'|format(row.max) }}</span>
+            </div>
+            <small>{{ row.note }}</small>
+          </div>
+          {% endfor %}
+        </div>
+      </details>
+      {% endif %}
+    </article>
+    {% else %}
+    <div class="card muted" style="text-align:center;padding:2rem">
+      You haven't submitted any reports yet. Tap <strong>File a new report</strong> to earn your first credibility score!
+    </div>
+    {% endfor %}
+  </section>
+</div>
+{% endblock %}

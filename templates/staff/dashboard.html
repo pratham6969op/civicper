@@ -10,7 +10,16 @@
       <span class="eyebrow">{{ user.display_name if user else 'Operations' }}</span>
       <h1>Operations dashboard</h1>
     </div>
-    <span class="pill">Showing {{ incidents|length }} of {{ total_count }}</span>
+    <div style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center">
+      {% if user and user.role == 'department' %}
+      <a href="{{ url_for('public.credibility_board') }}" class="score-badge {{ dept_tone }}">
+        Your rating: {{ '%.1f'|format(user.avg_rating) if user.avg_rating is not none else 'New' }}{% if user.avg_rating is not none %}/10{% endif %} · {{ dept_standing }}
+      </a>
+      {% elif user and user.role == 'super_admin' %}
+      <a href="{{ url_for('staff.credibility_oversight') }}" class="btn btn-soft btn-sm">Credibility Oversight →</a>
+      {% endif %}
+      <span class="pill">Showing {{ incidents|length }} of {{ total_count }}</span>
+    </div>
   </div>
 
   <div class="kpi-grid">
@@ -44,7 +53,7 @@
       <label for="f-status">Status</label>
       <select id="f-status" name="status">
         <option value="">All statuses</option>
-        {% for s in ['Reported','Verified','Resources Assigned','Work In Progress','Completed','Rejected'] %}
+        {% for s in ['Reported','Inspection Dispatched','Verified','Resources Assigned','Work In Progress','Completed','Rejected'] %}
         <option value="{{ s }}" {% if request.args.get('status') == s %}selected{% endif %}>{{ s }}</option>
         {% endfor %}
       </select>

@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Verify mobile number · CivicFix{% endblock %}
+
+{% block content %}
+<div class="login-shell">
+  <form class="login-card" method="post">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="next" value="{{ next_url }}">
+    <span class="eyebrow">Credibility Verified Login</span>
+    <h1>Enter your mobile</h1>
+    <p class="muted small mt-1 mb-2">
+      To keep reporting fair and track your citizen credibility score out of 10, verify your phone with a one-time password.
+    </p>
+
+    {% if error %}
+    <div class="alert error" role="alert">
+      <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+      <span>{{ error }}</span>
+    </div>
+    {% endif %}
+
+    <div class="field">
+      <label for="phone">Mobile number</label>
+      <div class="phone-input-wrap">
+        <span class="phone-prefix">+91</span>
+        <input id="phone" name="phone" type="tel" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" value="{{ phone or '' }}" placeholder="9876543210" autocomplete="tel-national" required autofocus>
+      </div>
+    </div>
+
+    <button class="btn btn-primary btn-lg btn-block" type="submit">Send OTP →</button>
+
+    <div class="alert mt-2" style="margin-bottom:0">
+      <svg class="icon icon-sm" style="color:var(--brand)" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/></svg>
+      <span class="small">Your full number is never shown publicly—only the last 4 digits are used for transparent accountability logs.</span>
+    </div>
+  </form>
+</div>
+{% endblock %}

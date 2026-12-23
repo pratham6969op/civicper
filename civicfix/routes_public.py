@@ -1,14 +1,29 @@
-from datetime import datetime, timezone
+import os
+import json
 import uuid
+import secrets
 import logging
-from flask import Blueprint, render_template, request, jsonify
+from datetime import timedelta
+import requests as http_requests
+from flask import Blueprint, render_template, request, jsonify, session, redirect, url_for, flash
+from werkzeug.security import generate_password_hash, check_password_hash
 from sqlalchemy.exc import SQLAlchemyError
-from .models import db, Incident, StatusEvent
+from .models import db, Incident, StatusEvent, Citizen, OtpCode, User, Resource, CredibilityEvent, utcnow
 from .config import CATEGORIES
+from .auth import citizen_login_required, current_citizen
 from .priority import classify, estimated_completion, ESCALATION_WORDS
+from .credibility import (
+    get_incident_credibility_snapshot,
+    standing_for_admin,
+    standing_for_citizen,
+    rating_band,
+)
 from .storage import upload_file
 
 public_bp = Blueprint("public", __name__)
+
+OTP_EXPIRY_MINUTES = 5
+OTP_MAX_ATTEMPTS = 5
 
 
 def _parse_float(raw):
@@ -20,8 +35,21 @@ def _parse_float(raw):
         return None
 
 
-def _utc_now_naive():
-    return datetime.now(timezone.utc).replace(tzinfo=None)
+def _send_otp_sms(phone, code):
+    """Send OTP via configured SMS webhook; returns True if live SMS sent, False for demo mode."""
+    webhook = os.environ.get("SMS_WEBHOOK_URL")
+    if not webhook:
+        return False
+    try:
+        http_requests.post(
+            webhook,
+            json={"phone": phone, "message": f"Your CivicFix verification code is {code}. Valid for 5 minutes."},
+            timeout=10,
+        )
+        return True
+    except Exception:
+        logging.exception("SMS webhook delivery failed")
+        return False
 
 
 def _landing_stats():
@@ -37,16 +65,33 @@ def _landing_stats():
             .order_by(Incident.created_at.desc())
             .first()
         )
+        dept_admins = User.query.filter_by(role="department").all()
+        rated_admins = [u.avg_rating for u in dept_admins if u.avg_rating is not None]
+        avg_admin_score = round(sum(rated_admins) / len(rated_admins), 1) if rated_admins else None
         return {
             "total": total,
             "completed": completed,
             "active": active,
             "rate": rate,
             "recent": recent,
+            "avg_admin_score": avg_admin_score,
         }
     except SQLAlchemyError:
         db.session.rollback()
-        return {"total": 0, "completed": 0, "active": 0, "rate": 0, "recent": None}
+        return {
+            "total": 0,
+            "completed": 0,
+            "active": 0,
+            "rate": 0,
+            "recent": None,
+            "avg_admin_score": None,
+        }
+
+
+def _safe_next(raw):
+    if not raw or not raw.startswith("/") or raw.startswith("//"):
+        return url_for("public.report")
+    return raw
 
 
 @public_bp.route("/")
@@ -58,7 +103,181 @@ def home():
     )
 
 
+# ---- Citizen Mobile Number + OTP Authentication ----
+
+@public_bp.route("/login", methods=["GET", "POST"])
+def citizen_login():
+    next_url = _safe_next(request.args.get("next") or request.form.get("next"))
+    if current_citizen() and request.method == "GET":
+        return redirect(next_url)
+
+    if request.method == "POST":
+        phone = (request.form.get("phone") or "").strip().replace(" ", "")
+        if phone.startswith("+91"):
+            phone = phone[3:]
+        if not phone.isdigit() or len(phone) != 10:
+            return render_template(
+                "citizen_login.html",
+                error="Please enter a valid 10-digit mobile number.",
+                phone=phone,
+                next_url=next_url,
+            ), 400
+
+        # Invalidate previous unused OTPs for this phone
+        OtpCode.query.filter_by(phone=phone, used=False).update({"used": True})
+        otp_code = f"{secrets.randbelow(10**6):06d}"
+        db.session.add(OtpCode(
+            phone=phone,
+            code_hash=generate_password_hash(otp_code),
+            expires_at=utcnow() + timedelta(minutes=OTP_EXPIRY_MINUTES),
+            attempts=0,
+            used=False,
+        ))
+        db.session.commit()
+
+        sms_sent = _send_otp_sms(phone, otp_code)
+        session["otp_phone"] = phone
+        session["otp_next"] = next_url
+        if not sms_sent:
+            # Demo mode: display OTP on verification screen when SMS provider is not configured
+            session["otp_demo_code"] = otp_code
+        else:
+            session.pop("otp_demo_code", None)
+        return redirect(url_for("public.verify_otp"))
+
+    return render_template("citizen_login.html", next_url=next_url)
+
+
+@public_bp.route("/verify-otp", methods=["GET", "POST"])
+def verify_otp():
+    phone = session.get("otp_phone")
+    next_url = _safe_next(session.get("otp_next"))
+    if not phone:
+        return redirect(url_for("public.citizen_login", next=next_url))
+
+    demo_code = session.get("otp_demo_code")
+    if request.method == "POST":
+        entered = (request.form.get("otp") or "").strip()
+        if not entered.isdigit() or len(entered) != 6:
+            return render_template(
+                "citizen_verify.html",
+                phone=phone,
+                demo_code=demo_code,
+                error="Enter the 6-digit verification code.",
+            ), 400
+
+        otp_row = (
+            OtpCode.query.filter_by(phone=phone, used=False)
+            .order_by(OtpCode.created_at.desc())
+            .first()
+        )
+        if not otp_row:
+            return render_template(
+                "citizen_verify.html",
+                phone=phone,
+                demo_code=demo_code,
+                error="Code not found. Please request a new OTP.",
+            ), 400
+        if otp_row.expires_at < utcnow():
+            otp_row.used = True
+            db.session.commit()
+            return render_template(
+                "citizen_verify.html",
+                phone=phone,
+                demo_code=None,
+                error="OTP expired. Please request a new one.",
+            ), 400
+        if otp_row.attempts >= OTP_MAX_ATTEMPTS:
+            otp_row.used = True
+            db.session.commit()
+            return render_template(
+                "citizen_verify.html",
+                phone=phone,
+                demo_code=None,
+                error="Too many wrong attempts. Please request a new OTP.",
+            ), 400
+
+        otp_row.attempts += 1
+        if not check_password_hash(otp_row.code_hash, entered):
+            db.session.commit()
+            remaining = max(0, OTP_MAX_ATTEMPTS - otp_row.attempts)
+            return render_template(
+                "citizen_verify.html",
+                phone=phone,
+                demo_code=demo_code,
+                error=f"Incorrect OTP. {remaining} attempt{'s' if remaining != 1 else ''} left.",
+            ), 401
+
+        otp_row.used = True
+        citizen = Citizen.query.filter_by(phone=phone).first()
+        if not citizen:
+            citizen = Citizen(phone=phone, last_login_at=utcnow())
+            db.session.add(citizen)
+            db.session.flush()
+        else:
+            citizen.last_login_at = utcnow()
+        db.session.commit()
+
+        session["citizen_id"] = citizen.id
+        session.pop("otp_phone", None)
+        session.pop("otp_next", None)
+        session.pop("otp_demo_code", None)
+        flash("Mobile number verified. You're ready to report!", "success")
+        return redirect(next_url)
+
+    return render_template("citizen_verify.html", phone=phone, demo_code=demo_code)
+
+
+@public_bp.route("/logout", methods=["POST"])
+def citizen_logout():
+    session.pop("citizen_id", None)
+    session.pop("otp_phone", None)
+    session.pop("otp_demo_code", None)
+    flash("Signed out of citizen account.", "info")
+    return redirect(url_for("public.home"))
+
+
+@public_bp.route("/account")
+@citizen_login_required
+def citizen_account():
+    citizen = current_citizen()
+    incidents = (
+        Incident.query.filter_by(citizen_id=citizen.id)
+        .order_by(Incident.created_at.desc())
+        .all()
+    )
+    events_by_incident = {}
+    if incidents:
+        ids = [i.id for i in incidents]
+        for ev in CredibilityEvent.query.filter(
+            CredibilityEvent.incident_id.in_(ids),
+            CredibilityEvent.actor_type == "citizen",
+            CredibilityEvent.actor_id == citizen.id,
+        ).all():
+            try:
+                breakdown = json.loads(ev.breakdown_json) if ev.breakdown_json else []
+            except (TypeError, ValueError):
+                breakdown = []
+            events_by_incident[ev.incident_id] = {
+                "score": ev.score,
+                "summary": ev.summary,
+                "breakdown": breakdown,
+            }
+    standing, tone = standing_for_citizen(citizen.avg_rating)
+    return render_template(
+        "citizen_account.html",
+        citizen=citizen,
+        standing=standing,
+        tone=tone,
+        incidents=incidents,
+        events_by_incident=events_by_incident,
+    )
+
+
+# ---- Reporting Flow (requires verified citizen OTP session) ----
+
 @public_bp.route("/report")
+@citizen_login_required
 def report():
     initial_category = request.args.get("category", "")
     if initial_category not in CATEGORIES:
@@ -68,6 +287,7 @@ def report():
         categories=CATEGORIES,
         escalation_words=ESCALATION_WORDS,
         initial_category=initial_category,
+        citizen=current_citizen(),
     )
 
 
@@ -81,13 +301,15 @@ def detect_category_api():
 
 
 @public_bp.route("/report/submit", methods=["POST"])
+@citizen_login_required
 def report_submit():
+    citizen = current_citizen()
     category = (request.form.get("category") or "").strip()
     sub_issue = (request.form.get("sub_issue") or "").strip()
     description = (request.form.get("description") or "").strip()
     address = (request.form.get("address") or "").strip()
-    name = (request.form.get("reporter_name") or "").strip() or None
-    phone = (request.form.get("reporter_phone") or "").strip() or None
+    name = (request.form.get("reporter_name") or "").strip() or citizen.name
+    phone = citizen.phone
 
     errors = []
     if not category or category not in CATEGORIES:
@@ -99,8 +321,6 @@ def report_submit():
         errors.append("Description must be at least 10 characters.")
     if not address:
         errors.append("Please provide a location.")
-    if phone and (not phone.isdigit() or len(phone) != 10):
-        errors.append("Mobile number must contain exactly 10 digits.")
     if errors:
         return render_template(
             "report.html",
@@ -109,6 +329,7 @@ def report_submit():
             errors=errors,
             form=request.form,
             initial_category=category if category in CATEGORIES else "",
+            citizen=citizen,
         ), 400
 
     try:
@@ -122,13 +343,14 @@ def report_submit():
             errors=[f"Upload failed: {exc}", "Please try again."],
             form=request.form,
             initial_category=category if category in CATEGORIES else "",
+            citizen=citizen,
         ), 502
 
-    created = _utc_now_naive()
+    created = utcnow()
     tier, target_hours = classify(category, sub_issue, description)
+    eta = estimated_completion(created, target_hours)
     stored_sub_issue = sub_issue or f"General {category} issue"
     incident = Incident(
-        # Keep the temporary value within the database column's String(20) limit.
         code=f"P-{uuid.uuid4().hex[:12]}",
         category=category,
         sub_issue=stored_sub_issue,
@@ -143,15 +365,24 @@ def report_submit():
         video_url=video_url,
         reporter_name=name,
         reporter_phone=phone,
+        citizen_id=citizen.id,
         created_at=created,
-        estimated_completion=estimated_completion(created, target_hours),
+        original_estimated_completion=eta,
+        estimated_completion=eta,
     )
     try:
+        if name and not citizen.name:
+            citizen.name = name
+        citizen.reports_count = (citizen.reports_count or 0) + 1
         db.session.add(incident)
         db.session.flush()
         incident.code = f"CIV-{incident.id:04d}"
-        db.session.add(StatusEvent(incident_id=incident.id, status="Reported",
-                                   note="Report submitted by citizen", actor="citizen"))
+        db.session.add(StatusEvent(
+            incident_id=incident.id,
+            status="Reported",
+            note="Verified citizen submitted report",
+            actor=f"citizen (••••{phone[-4:]})",
+        ))
         db.session.commit()
     except SQLAlchemyError:
         db.session.rollback()
@@ -163,9 +394,12 @@ def report_submit():
             errors=["We couldn't save your report right now. Please try again shortly."],
             form=request.form,
             initial_category=category if category in CATEGORIES else "",
+            citizen=citizen,
         ), 503
     return render_template("confirmation.html", incident=incident)
 
+
+# ---- Public Tracking & Transparency Leaderboard ----
 
 @public_bp.route("/track")
 @public_bp.route("/track/<code>")
@@ -173,7 +407,37 @@ def track(code=None):
     incident = Incident.query.filter_by(code=code).first() if code else None
     if code and not incident:
         return render_template("track.html", incident=None, code=code, not_found=True), 404
-    return render_template("track.html", incident=incident, code=code)
+    cred = get_incident_credibility_snapshot(incident) if incident else None
+    return render_template("track.html", incident=incident, code=code, cred=cred)
+
+
+@public_bp.route("/credibility")
+def credibility_board():
+    admins = User.query.filter_by(role="department").order_by(
+        User.avg_rating.desc().nullslast(), User.display_name.asc()
+    ).all()
+    admin_rows = []
+    for u in admins:
+        label, tone = standing_for_admin(u.avg_rating)
+        dept_total = Incident.query.filter_by(department=u.department).count()
+        dept_done = Incident.query.filter_by(department=u.department, status="Completed").count()
+        admin_rows.append({
+            "user": u,
+            "standing": label,
+            "tone": tone,
+            "total": dept_total,
+            "completed": dept_done,
+        })
+
+    # Response teams: show rating only (no raw formula breakdown showcased)
+    teams = Resource.query.order_by(
+        Resource.avg_rating.desc().nullslast(), Resource.department.asc(), Resource.name.asc()
+    ).all()
+    team_rows = [
+        {"resource": r, "tone": rating_band(r.avg_rating)}
+        for r in teams
+    ]
+    return render_template("credibility.html", admin_rows=admin_rows, team_rows=team_rows)
 
 
 @public_bp.route("/api/incidents/<code>")
@@ -197,6 +461,13 @@ def incident_status(code):
         "video_url": incident.video_url,
         "completion_photo_url": incident.completion_photo_url,
         "completion_note": incident.completion_note,
+        "inspection_team_name": incident.inspection_team_name,
+        "extension_count": incident.extension_count,
+        "extension_reason": incident.extension_reason,
+        "work_updates_count": incident.work_updates_count,
+        "admin_score": incident.admin_score,
+        "team_score": incident.team_score,
+        "citizen_score": incident.citizen_score,
         "created_at": incident.created_at.isoformat(),
         "estimated_completion": incident.estimated_completion.isoformat(),
         "completed_at": incident.completed_at.isoformat() if incident.completed_at else None,

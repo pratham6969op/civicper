@@ -30,9 +30,15 @@
         <span class="brand-sub">Staff</span>
       </a>
       {% if session.user_id %}
+      {% set nav_user = current_user() %}
       <nav class="nav-desktop" aria-label="Staff navigation">
         <a href="{{ url_for('staff.dashboard') }}" class="{% if request.endpoint in ('staff.dashboard', 'staff.incident') %}is-active{% endif %}">Dashboard</a>
         <a href="{{ url_for('staff.resources') }}" class="{% if request.endpoint == 'staff.resources' %}is-active{% endif %}">Resources</a>
+        {% if nav_user and nav_user.role == 'super_admin' %}
+        <a href="{{ url_for('staff.credibility_oversight') }}" class="{% if request.endpoint == 'staff.credibility_oversight' %}is-active{% endif %}">Credibility</a>
+        {% else %}
+        <a href="{{ url_for('public.credibility_board') }}">Standings</a>
+        {% endif %}
         <a href="{{ url_for('public.home') }}">Public Site</a>
       </nav>
       {% endif %}

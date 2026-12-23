@@ -1,0 +1,113 @@
+{% extends "staff/base_staff.html" %}
+{% block title %}Credibility Oversight · CivicFix Super Admin{% endblock %}
+
+{% block content %}
+<div class="container-wide staff-page">
+  <div class="page-head">
+    <div>
+      <span class="eyebrow">Super Admin Oversight</span>
+      <h1>Credibility &amp; Accountability</h1>
+    </div>
+    <a href="{{ url_for('staff.dashboard') }}" class="btn btn-secondary btn-sm">← Back to dashboard</a>
+  </div>
+
+  {% if alerts %}
+  <div class="alert error mb-2">
+    <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/></svg>
+    <div>
+      <strong>Watchlist / Accountability Alert ({{ alerts|length }})</strong>
+      <div class="small">Departments scoring below 7.0/10: {% for a in alerts %}{{ a.user.display_name }} ({{ '%.1f'|format(a.user.avg_rating) }}){% if not loop.last %}, {% endif %}{% endfor %}</div>
+    </div>
+  </div>
+  {% endif %}
+
+  <section class="mb-2">
+    <h2 class="mb-1">Departmental Admin Performance</h2>
+    <div class="cred-grid">
+      {% for row in admin_rows %}
+      <article class="card">
+        <div class="row-between">
+          <div>
+            <h3>{{ row.user.display_name }}</h3>
+            <p class="small muted">{{ row.scored_cases }} scored · {{ row.open_cases }} currently open</p>
+          </div>
+          <div style="text-align:right">
+            <span class="score-badge {{ row.tone }}">
+              {{ '%.1f'|format(row.user.avg_rating) if row.user.avg_rating is not none else '—' }} / 10
+            </span>
+            <div class="small mt-1 muted" style="font-weight:700">{{ row.standing }}</div>
+          </div>
+        </div>
+        {% if row.dim_avgs %}
+        <div class="dim-bar-list">
+          {% for label, pct in row.dim_avgs.items() %}
+          <div class="dim-bar-row">
+            <div class="top"><span>{{ label }}</span><span class="mono">{{ pct }}%</span></div>
+            <div class="dim-bar-track"><div class="dim-bar-fill {% if pct < 50 %}is-crit{% elif pct < 75 %}is-warn{% endif %}" style="width:{{ pct }}%"></div></div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="small muted mt-2">No scored incidents yet for this department.</p>
+        {% endif %}
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="mb-2">
+    <h2 class="mb-1">Response Team Ratings</h2>
+    <div class="team-rating-grid">
+      {% for row in team_rows %}
+      <article class="team-rating-card">
+        <div>
+          <strong>{{ row.resource.name }}</strong>
+          <div class="small muted" style="text-transform:capitalize">{{ row.resource.department }} · {{ row.resource.rating_count }} jobs scored</div>
+        </div>
+        <span class="score-badge {{ row.tone }}">
+          ★ {{ '%.1f'|format(row.resource.avg_rating) if row.resource.avg_rating is not none else 'New' }}{% if row.resource.avg_rating is not none %}/10{% endif %}
+        </span>
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+
+  <div class="cred-grid">
+    <section class="card">
+      <h2 class="mb-1">Citizen Credibility Watch</h2>
+      <div class="stack" style="gap:0.5rem">
+        {% for row in citizen_rows %}
+        <div class="rubric-item">
+          <div>
+            <strong>{{ row.citizen.name or 'Verified Citizen' }} <span class="mono small muted">(••••{{ row.citizen.phone[-4:] }})</span></strong>
+            <small>{{ row.citizen.reports_count }} reports · {{ row.citizen.false_reports_count }} false flags · {{ row.standing }}</small>
+          </div>
+          <span class="score-badge {{ row.tone }}">
+            {{ '%.1f'|format(row.citizen.avg_rating) if row.citizen.avg_rating is not none else 'New' }}
+          </span>
+        </div>
+        {% else %}
+        <p class="muted small">No OTP-verified citizens recorded yet.</p>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 class="mb-1">Recent Admin Score Events</h2>
+      <div class="stack" style="gap:0.5rem">
+        {% for item in recent_audit %}
+        <div class="rubric-item">
+          <div>
+            <strong><a href="{{ url_for('staff.incident', code=item.incident_code) }}" class="mono">{{ item.incident_code }}</a> · {{ item.admin_name }}</strong>
+            <small>{{ item.event.summary }}</small>
+          </div>
+          <span class="score-badge {{ item.tone }}">{{ '%.1f'|format(item.event.score) }}/10</span>
+        </div>
+        {% else %}
+        <p class="muted small">No scored events yet.</p>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

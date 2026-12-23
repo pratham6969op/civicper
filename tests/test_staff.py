@@ -23,6 +23,13 @@ def login(client, username):
     return client.post("/staff/login", data={"username": username, "password": password})
 
 
+def citizen_otp_login(client, phone="9876500001"):
+    client.post("/login", data={"phone": phone})
+    with client.session_transaction() as sess:
+        code = sess["otp_demo_code"]
+    client.post("/verify-otp", data={"otp": code})
+
+
 def test_department_scoping(app, client, seed_users):
     incident_id = create_incident(app)
     with client.application.app_context():
@@ -57,6 +64,7 @@ def test_cannot_complete_without_photo(app, client, seed_users):
 
 
 def test_citizen_submission_reaches_confirmation(app, client):
+    citizen_otp_login(client)
     response = client.post("/report/submit", data={
         "_csrf_token": "unused",
         "category": "Traffic",
@@ -75,6 +83,7 @@ def test_citizen_submission_reaches_confirmation(app, client):
 
 
 def test_citizen_submission_without_sub_issue_allowed(app, client):
+    citizen_otp_login(client)
     response = client.post("/report/submit", data={
         "_csrf_token": "unused",
         "category": "Roads",
@@ -94,6 +103,7 @@ def test_citizen_submission_without_sub_issue_allowed(app, client):
 
 
 def test_citizen_submission_invalid_sub_issue_rejected(app, client):
+    citizen_otp_login(client)
     response = client.post("/report/submit", data={
         "_csrf_token": "unused",
         "category": "Roads",
@@ -106,12 +116,18 @@ def test_citizen_submission_invalid_sub_issue_rejected(app, client):
 
 def test_public_and_staff_pages_render(app, client, seed_users):
     assert client.get("/").status_code == 200
+    assert client.get("/credibility").status_code == 200
+    assert client.get("/login").status_code == 200
+    assert client.get("/report").status_code == 302  # requires citizen OTP login
+    citizen_otp_login(client)
     assert client.get("/report").status_code == 200
     assert client.get("/report?category=Roads").status_code == 200
+    assert client.get("/account").status_code == 200
     assert client.get("/track").status_code == 200
     assert client.get("/staff/login").status_code == 200
     create_incident(app, department="water")
     login(client, "admin")
     assert client.get("/staff/dashboard").status_code == 200
+    assert client.get("/staff/credibility").status_code == 200
     assert client.get("/staff/resources").status_code == 200
     assert client.get("/staff/incidents/CIV-TEST").status_code == 200

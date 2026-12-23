@@ -45,7 +45,15 @@ def create_app(config=None):
         import secrets
         if "_csrf_token" not in session:
             session["_csrf_token"] = secrets.token_hex(32)
-        from .auth import current_user
-        return {"csrf_token": session["_csrf_token"], "current_user": current_user}
+        from .auth import current_user, current_citizen
+        from .credibility import standing_for_admin, standing_for_citizen, rating_band
+        return {
+            "csrf_token": session["_csrf_token"],
+            "current_user": current_user,
+            "current_citizen": current_citizen,
+            "standing_for_admin": standing_for_admin,
+            "standing_for_citizen": standing_for_citizen,
+            "rating_band": rating_band,
+        }
 
     return app

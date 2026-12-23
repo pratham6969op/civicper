@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Enter OTP · CivicFix{% endblock %}
+
+{% block content %}
+<div class="login-shell">
+  <form class="login-card" method="post">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+    <span class="eyebrow">Step 2 · Verification</span>
+    <h1>Enter 6-digit OTP</h1>
+    <p class="muted small mt-1 mb-2">
+      Sent to <strong class="mono">+91 {{ phone }}</strong>. Expires in 5 minutes.
+    </p>
+
+    {% if demo_code %}
+    <div class="demo-otp-banner" role="status">
+      <div>
+        <div class="small" style="font-weight:700;color:var(--ink)">Demo OTP (no SMS gateway set)</div>
+        <div class="small muted">Use this code to continue</div>
+      </div>
+      <strong>{{ demo_code }}</strong>
+    </div>
+    {% endif %}
+
+    {% if error %}
+    <div class="alert error" role="alert">
+      <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+      <span>{{ error }}</span>
+    </div>
+    {% endif %}
+
+    <div class="field">
+      <label for="otp">Verification code</label>
+      <input id="otp" class="otp-input" name="otp" type="text" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="••••••" autocomplete="one-time-code" required autofocus>
+    </div>
+
+    <button class="btn btn-primary btn-lg btn-block" type="submit">Verify &amp; Continue</button>
+
+    <div class="row-between mt-2">
+      <a href="{{ url_for('public.citizen_login') }}" class="small muted" style="font-weight:700">← Change number</a>
+      <form method="post" action="{{ url_for('public.citizen_login') }}" style="display:inline">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="phone" value="{{ phone }}">
+        <button type="submit" class="btn btn-ghost btn-sm">Resend OTP</button>
+      </form>
+    </div>
+  </form>
+</div>
+{% endblock %}

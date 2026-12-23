@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Credibility & Transparency · CivicFix{% endblock %}
+
+{% block content %}
+<div class="container track-page">
+  <section class="track-hero">
+    <span class="eyebrow" style="color:rgba(255,255,255,0.8)">Radical Civic Transparency</span>
+    <h1 class="mt-1">10-Point Credibility Index</h1>
+    <p>Every resolved or closed issue is scored out of 10 for the departmental admin, the response team, and the citizen—rolling into public averages that hold everyone accountable.</p>
+  </section>
+
+  <section class="section" style="margin-top:1.5rem">
+    <div class="section-head">
+      <div>
+        <span class="eyebrow">Public Accountability</span>
+        <h2>Departmental Admin Standings</h2>
+      </div>
+      <span class="pill">Rolling average / 10</span>
+    </div>
+    <div class="leaderboard-list">
+      {% for row in admin_rows %}
+      <article class="leader-card">
+        <div class="leader-left">
+          <span class="leader-rank {% if loop.index == 1 and row.user.avg_rating is not none %}top-1{% endif %}">#{{ loop.index }}</span>
+          <div>
+            <strong>{{ row.user.display_name }}</strong>
+            <div class="small muted">{{ row.completed }} / {{ row.total }} cases resolved · {{ row.user.rating_count }} scored</div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;justify-content:flex-end">
+          <span class="tier-badge {{ row.tone if row.tone != 'brand' else 'low' }}">{{ row.standing }}</span>
+          <span class="score-badge {{ row.tone }}">
+            {{ '%.1f'|format(row.user.avg_rating) if row.user.avg_rating is not none else '—' }} / 10
+          </span>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <div>
+        <span class="eyebrow">Field Crews</span>
+        <h2>Response Team Ratings</h2>
+      </div>
+      <span class="pill">Based on arrival, updates &amp; completion</span>
+    </div>
+    <div class="team-rating-grid">
+      {% for row in team_rows %}
+      <article class="team-rating-card">
+        <div>
+          <strong style="display:block;font-size:0.94rem">{{ row.resource.name }}</strong>
+          <small class="muted" style="text-transform:capitalize">{{ row.resource.department }} · {{ row.resource.type }}</small>
+        </div>
+        <span class="score-badge {{ row.tone }}">
+          ★ {{ '%.1f'|format(row.resource.avg_rating) if row.resource.avg_rating is not none else 'New' }}{% if row.resource.avg_rating is not none %} / 10{% endif %}
+        </span>
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="cred-grid">
+      <article class="card">
+        <span class="eyebrow">Admin Scoring · 10 Pts</span>
+        <h3 class="mt-1">How department admins are rated</h3>
+        <div class="rubric-grid">
+          <div class="rubric-item"><div><strong>Immediate checking team</strong><small>Dispatch inspection within SLA (late or skipped = deduction)</small></div><span class="mono">2.5</span></div>
+          <div class="rubric-item"><div><strong>Simultaneous response dispatch</strong><small>Confirm + assign crew together (delay = deduction)</small></div><span class="mono">2.5</span></div>
+          <div class="rubric-item"><div><strong>Transparent progress updates</strong><small>Share status updates while crews work</small></div><span class="mono">2.0</span></div>
+          <div class="rubric-item"><div><strong>Deadline &amp; extension honesty</strong><small>Finish on time or extend proactively with reason (silent miss = 0)</small></div><span class="mono">1.0</span></div>
+          <div class="rubric-item"><div><strong>Completion proof &amp; note</strong><small>Upload verified completion photo + closure note</small></div><span class="mono">2.0</span></div>
+        </div>
+      </article>
+
+      <article class="card">
+        <span class="eyebrow">Citizen Scoring · 10 Pts</span>
+        <h3 class="mt-1">How citizens earn credibility</h3>
+        <div class="rubric-grid">
+          <div class="rubric-item"><div><strong>Genuine complaint</strong><small>Confirmed issue = 5.0 · Duplicate = 3.0 · False/spam = 0 (capped at 2.0)</small></div><span class="mono">5.0</span></div>
+          <div class="rubric-item"><div><strong>Clear photo or video</strong><small>Attach visual evidence for faster verification</small></div><span class="mono">2.5</span></div>
+          <div class="rubric-item"><div><strong>Quality description</strong><small>40+ chars specific detail earns full credit</small></div><span class="mono">1.5</span></div>
+          <div class="rubric-item"><div><strong>Accurate GPS / map pin</strong><small>Exact coordinates help crews find the spot immediately</small></div><span class="mono">1.0</span></div>
+        </div>
+        <div class="mt-2">
+          <a href="{{ url_for('public.report') }}" class="btn btn-primary btn-block">Verify mobile &amp; file a report</a>
+        </div>
+      </article>
+    </div>
+  </section>
+</div>
+{% endblock %}

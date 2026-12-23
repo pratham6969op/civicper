@@ -183,17 +183,18 @@
 
       <div class="field">
         <label for="reporter_name">Your name <span class="optional-tag">Optional</span></label>
-        <input id="reporter_name" name="reporter_name" type="text" placeholder="Leave blank to stay anonymous" value="{{ form.reporter_name if form else '' }}" autocomplete="name">
+        <input id="reporter_name" name="reporter_name" type="text" placeholder="Optional display name" value="{{ (form.reporter_name if form else '') or (citizen.name if citizen and citizen.name else '') }}" autocomplete="name">
       </div>
 
-      <div class="field">
-        <label for="reporter_phone">Mobile number <span class="optional-tag">Optional</span></label>
-        <input id="reporter_phone" name="reporter_phone" type="tel" inputmode="numeric" maxlength="10" placeholder="10-digit number for updates" value="{{ form.reporter_phone if form else '' }}" autocomplete="tel">
-      </div>
+      <input type="hidden" id="reporter_phone" name="reporter_phone" value="{{ citizen.phone if citizen else '' }}">
 
-      <div class="alert">
-        <svg class="icon icon-sm" style="color:var(--brand)" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/></svg>
-        <span class="small">Your name and mobile number are private and only visible to authorized municipal staff.</span>
+      <div class="alert success">
+        <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/><path d="M9.5 12l1.8 1.8 3.2-3.4"/></svg>
+        <div class="small">
+          Verified via OTP: <strong class="mono">+91 {{ citizen.phone if citizen else '' }}</strong>
+          {% if citizen and citizen.avg_rating is not none %} · Your rating: <strong>{{ '%.1f'|format(citizen.avg_rating) }}/10</strong>{% endif %}
+          <br>A clear photo, 40+ char description, and GPS pin earn you a full <strong>10/10</strong> citizen credibility score!
+        </div>
       </div>
     </section>
   </form>

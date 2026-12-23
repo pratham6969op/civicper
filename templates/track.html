@@ -45,7 +45,7 @@
       </div>
       {% else %}
       <div class="stepper-scroll">
-        <div id="status-stepper" class="status-stepper" aria-label="Report progress"></div>
+        <div id="status-stepper" class="status-stepper cols-6" aria-label="Report progress"></div>
       </div>
       {% endif %}
 
@@ -58,6 +58,18 @@
           <small>Estimated completion</small>
           <strong id="eta">{{ incident.estimated_completion.strftime('%d %b %Y, %I:%M %p') }}</strong>
         </div>
+        {% if incident.inspection_team_name %}
+        <div class="info-tile">
+          <small>Checking team</small>
+          <strong>{{ incident.inspection_team_name }}</strong>
+        </div>
+        {% endif %}
+        {% if incident.extension_count %}
+        <div class="info-tile">
+          <small>ETA extended ({{ incident.extension_count }}x)</small>
+          <strong>{{ incident.extension_reason }}</strong>
+        </div>
+        {% endif %}
         <div class="info-tile" style="grid-column:1 / -1">
           <small>Location</small>
           <strong>{{ incident.address }}</strong>
@@ -97,6 +109,60 @@
         {% endif %}
       </figure>
     </div>
+
+    {% if cred and (cred.admin or cred.teams or cred.citizen) %}
+    <section class="card">
+      <div class="row-between mb-1">
+        <h3>10-Point Credibility Scorecard</h3>
+        <a href="{{ url_for('public.credibility_board') }}" class="small" style="font-weight:700">Public board →</a>
+      </div>
+      <div class="cred-grid">
+        {% if cred.admin %}
+        <div class="cred-row">
+          <div class="cred-row-top">
+            <span>{{ cred.admin.name }}</span>
+            <span class="score-badge {{ cred.admin.tone }}">{{ '%.1f'|format(cred.admin.score) }} / 10</span>
+          </div>
+          <small>{{ cred.admin.standing }} · {{ cred.admin.summary }}</small>
+          {% if cred.admin.breakdown %}
+          <details class="mt-1">
+            <summary class="small" style="cursor:pointer;font-weight:700;color:var(--brand)">View admin breakdown</summary>
+            <div class="cred-breakdown">
+              {% for b in cred.admin.breakdown %}
+              <div class="cred-row" style="background:var(--surface)">
+                <div class="cred-row-top"><span>{{ b.label }}</span><span class="mono">{{ '%.1f'|format(b.points) }}/{{ '%.1f'|format(b.max) }}</span></div>
+                <small>{{ b.note }}</small>
+              </div>
+              {% endfor %}
+            </div>
+          </details>
+          {% endif %}
+        </div>
+        {% endif %}
+
+        {% if cred.citizen %}
+        <div class="cred-row">
+          <div class="cred-row-top">
+            <span>Citizen Reporter ({{ cred.citizen.phone_masked }})</span>
+            <span class="score-badge {{ cred.citizen.tone }}">{{ '%.1f'|format(cred.citizen.score) }} / 10</span>
+          </div>
+          <small>{{ cred.citizen.standing }} · {{ cred.citizen.summary }}</small>
+        </div>
+        {% endif %}
+      </div>
+
+      {% if cred.teams %}
+      <div class="mt-2">
+        <small class="muted" style="font-weight:700;text-transform:uppercase;letter-spacing:.05em">Response Team Rating</small>
+        <div class="recent-chips mt-1">
+          {% for t in cred.teams %}
+          <span class="score-badge {{ t.tone }}">{{ t.name }} · ★ {{ '%.1f'|format(t.score) }}/10</span>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+    </section>
+    {% endif %}
 
     <section class="card">
       <h3 class="mb-1">Activity timeline</h3>

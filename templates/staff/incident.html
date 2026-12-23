@@ -48,13 +48,77 @@
         {% endif %}
       </article>
 
-      {% if incident.reporter_name or incident.reporter_phone %}
+      {% if incident.reporter_name or incident.reporter_phone or citizen_profile %}
       <section class="card">
-        <h3 class="mb-1">Reporter contact <span class="pill">Private</span></h3>
+        <div class="row-between mb-1">
+          <h3>Reporter contact <span class="pill">Private</span></h3>
+          {% if citizen_profile %}
+          <span class="score-badge {{ citizen_tone }}">
+            Citizen: {{ '%.1f'|format(citizen_profile.avg_rating) if citizen_profile.avg_rating is not none else 'New' }}{% if citizen_profile.avg_rating is not none %}/10{% endif %} · {{ citizen_standing }}
+          </span>
+          {% endif %}
+        </div>
         <div class="info-grid" style="margin-top:0.5rem">
           {% if incident.reporter_name %}<div class="info-tile"><small>Name</small><strong>{{ incident.reporter_name }}</strong></div>{% endif %}
-          {% if incident.reporter_phone %}<div class="info-tile"><small>Mobile</small><strong class="mono">{{ incident.reporter_phone }}</strong></div>{% endif %}
+          {% if incident.reporter_phone %}<div class="info-tile"><small>Mobile (OTP verified)</small><strong class="mono">{{ incident.reporter_phone }}</strong></div>{% endif %}
+          {% if citizen_profile and citizen_profile.false_reports_count %}<div class="info-tile"><small>Prior false reports</small><strong style="color:var(--critical)">{{ citizen_profile.false_reports_count }}</strong></div>{% endif %}
         </div>
+      </section>
+      {% endif %}
+
+      {% if cred and (cred.admin or cred.teams or cred.citizen) %}
+      <section class="card">
+        <h3 class="mb-1">Credibility Scores (Out of 10)</h3>
+        <div class="cred-grid">
+          {% if cred.admin %}
+          <div class="cred-row">
+            <div class="cred-row-top">
+              <span>Admin Handling</span>
+              <span class="score-badge {{ cred.admin.tone }}">{{ '%.1f'|format(cred.admin.score) }}/10</span>
+            </div>
+            <small>{{ cred.admin.standing }} · {{ cred.admin.summary }}</small>
+            {% if cred.admin.breakdown %}
+            <div class="cred-breakdown">
+              {% for b in cred.admin.breakdown %}
+              <div class="cred-row" style="background:var(--surface)">
+                <div class="cred-row-top"><span>{{ b.label }}</span><span class="mono">{{ '%.1f'|format(b.points) }}/{{ '%.1f'|format(b.max) }}</span></div>
+                <small>{{ b.note }}</small>
+              </div>
+              {% endfor %}
+            </div>
+            {% endif %}
+          </div>
+          {% endif %}
+          {% if cred.citizen %}
+          <div class="cred-row">
+            <div class="cred-row-top">
+              <span>Citizen Report</span>
+              <span class="score-badge {{ cred.citizen.tone }}">{{ '%.1f'|format(cred.citizen.score) }}/10</span>
+            </div>
+            <small>{{ cred.citizen.standing }} · {{ cred.citizen.summary }}</small>
+            {% if cred.citizen.breakdown %}
+            <div class="cred-breakdown">
+              {% for b in cred.citizen.breakdown %}
+              <div class="cred-row" style="background:var(--surface)">
+                <div class="cred-row-top"><span>{{ b.label }}</span><span class="mono">{{ '%.1f'|format(b.points) }}/{{ '%.1f'|format(b.max) }}</span></div>
+                <small>{{ b.note }}</small>
+              </div>
+              {% endfor %}
+            </div>
+            {% endif %}
+          </div>
+          {% endif %}
+        </div>
+        {% if cred.teams %}
+        <div class="mt-2">
+          <small class="muted" style="font-weight:700;text-transform:uppercase;letter-spacing:.05em">Response Team Rating</small>
+          <div class="recent-chips mt-1">
+            {% for t in cred.teams %}
+            <span class="score-badge {{ t.tone }}">{{ t.name }} · ★ {{ '%.1f'|format(t.score) }}/10</span>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
       </section>
       {% endif %}
 
@@ -101,33 +165,86 @@
     </div>
 
     <aside class="action-panel">
-      <span class="eyebrow">Workflow action</span>
+      <span class="eyebrow">Credible Workflow</span>
       {% if incident.status == 'Reported' %}
-        <h3 class="mt-1 mb-2">Verify or reject</h3>
+        <h3 class="mt-1 mb-1">1. Send checking team</h3>
+        <p class="small muted mb-2">Dispatching an inspection team within SLA earns full credibility points.</p>
         <form method="post">
           <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-          <input type="hidden" name="action" value="verify">
-          <button class="btn btn-primary btn-block" type="submit">Verify report</button>
+          <input type="hidden" name="action" value="dispatch_inspection">
+          <div class="field">
+            <label for="inspection_team_name">Checking team name</label>
+            <input id="inspection_team_name" name="inspection_team_name" type="text" value="{{ incident.department|capitalize }} Checking Team" required>
+          </div>
+          <button class="btn btn-primary btn-block" type="submit">Dispatch checking team</button>
+        </form>
+        <hr class="action-divider">
+        <h4 class="small muted mb-1">Or reject false / duplicate</h4>
+        <form method="post">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="action" value="reject">
+          <div class="field">
+            <label for="rejection_type">Reason type</label>
+            <select id="rejection_type" name="rejection_type">
+              <option value="false">False / spam report (penalizes citizen)</option>
+              <option value="duplicate">Duplicate report (good faith)</option>
+              <option value="other">Other invalid report</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="reason">Rejection note</label>
+            <textarea id="reason" name="reason" placeholder="Explain clearly for transparency…" required></textarea>
+          </div>
+          <button class="btn btn-danger btn-block btn-sm" type="submit">Reject report</button>
+        </form>
+      {% elif incident.status == 'Inspection Dispatched' %}
+        <h3 class="mt-1 mb-1">2. Confirm &amp; assign team</h3>
+        <p class="small muted mb-2">Checking team: <strong>{{ incident.inspection_team_name }}</strong>. Select response team(s) now for simultaneous-dispatch bonus points!</p>
+        <form method="post">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="action" value="confirm_and_assign">
+          <div class="field">
+            <label for="verify_note">Inspection note <span class="optional-tag">Optional</span></label>
+            <input id="verify_note" name="verify_note" type="text" placeholder="Confirmed genuine on site">
+          </div>
+          <label class="form-label">Response teams to dispatch now</label>
+          {% for r in resources %}
+          <label class="check-row">
+            <input type="checkbox" name="resource_ids" value="{{ r.id }}">
+            <span>{{ r.name }} {% if r.avg_rating is not none %}<span class="small muted">· ★ {{ '%.1f'|format(r.avg_rating) }}</span>{% endif %}</span>
+          </label>
+          {% else %}
+          <p class="muted small mb-2">No available teams right now—confirm first and assign shortly.</p>
+          {% endfor %}
+          <button class="btn btn-primary btn-block mt-1" type="submit">Confirm &amp; dispatch team</button>
         </form>
         <hr class="action-divider">
         <form method="post">
           <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
           <input type="hidden" name="action" value="reject">
           <div class="field">
-            <label for="reason">Rejection reason</label>
-            <textarea id="reason" name="reason" placeholder="Duplicate, invalid, or false report…" required></textarea>
+            <label for="rejection_type">Not genuine? Reject as</label>
+            <select id="rejection_type" name="rejection_type">
+              <option value="false">False / spam report</option>
+              <option value="duplicate">Duplicate report</option>
+              <option value="other">Other</option>
+            </select>
           </div>
-          <button class="btn btn-danger btn-block" type="submit">Reject report</button>
+          <div class="field">
+            <label for="reason">Rejection note</label>
+            <textarea id="reason" name="reason" placeholder="Findings from checking team…" required></textarea>
+          </div>
+          <button class="btn btn-danger btn-block btn-sm" type="submit">Reject after inspection</button>
         </form>
       {% elif incident.status == 'Verified' %}
-        <h3 class="mt-1 mb-2">Assign crew &amp; resources</h3>
+        <h3 class="mt-1 mb-2">Assign response team</h3>
         <form method="post">
           <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
           <input type="hidden" name="action" value="assign">
           {% for r in resources %}
           <label class="check-row">
             <input type="checkbox" name="resource_ids" value="{{ r.id }}">
-            <span>{{ r.name }} <span class="small muted">({{ r.type }})</span></span>
+            <span>{{ r.name }} {% if r.avg_rating is not none %}<span class="small muted">· ★ {{ '%.1f'|format(r.avg_rating) }}</span>{% endif %}</span>
           </label>
           {% else %}
           <p class="muted small mb-2">No available resources in this department right now.</p>
@@ -135,14 +252,39 @@
           <button class="btn btn-primary btn-block mt-1" type="submit">Assign selected</button>
         </form>
       {% elif incident.status == 'Resources Assigned' %}
-        <h3 class="mt-1 mb-2">Begin field work</h3>
+        <h3 class="mt-1 mb-1">Log arrival &amp; start work</h3>
+        <p class="small muted mb-2">Records the response team’s arrival time for their rating out of 10.</p>
         <form method="post">
           <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
           <input type="hidden" name="action" value="start">
-          <button class="btn btn-primary btn-block" type="submit">Start work</button>
+          <button class="btn btn-primary btn-block" type="submit">Team arrived · Start work</button>
         </form>
       {% elif incident.status == 'Work In Progress' %}
-        <h3 class="mt-1 mb-2">Mark completed</h3>
+        <h3 class="mt-1 mb-2">Progress, extension &amp; closure</h3>
+        <form method="post">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="action" value="update">
+          <div class="field">
+            <label for="update_note">Post transparent update</label>
+            <input id="update_note" name="update_note" type="text" placeholder="e.g. Excavation done, laying asphalt" required>
+          </div>
+          <button class="btn btn-soft btn-block btn-sm" type="submit">Post progress update</button>
+        </form>
+        <hr class="action-divider">
+        <form method="post">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="action" value="extend">
+          <div class="field">
+            <label for="extension_hours">Extend ETA (hours)</label>
+            <input id="extension_hours" name="extension_hours" type="number" min="1" max="168" value="6" required>
+          </div>
+          <div class="field">
+            <label for="extension_reason">Reason for extension</label>
+            <input id="extension_reason" name="extension_reason" type="text" placeholder="e.g. Heavy rain / waiting for valve part" required>
+          </div>
+          <button class="btn btn-secondary btn-block btn-sm" type="submit">Extend ETA transparently</button>
+        </form>
+        <hr class="action-divider">
         <form method="post" enctype="multipart/form-data">
           <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
           <input type="hidden" name="action" value="complete">
@@ -151,14 +293,14 @@
             <input id="completion_photo" name="completion_photo" type="file" accept="image/*" capture="environment" required>
           </div>
           <div class="field">
-            <label for="completion_note">Completion note <span class="optional-tag">Optional</span></label>
+            <label for="completion_note">Completion note <span class="optional-tag">Recommended</span></label>
             <textarea id="completion_note" name="completion_note" placeholder="Summary of work completed…"></textarea>
           </div>
-          <button class="btn btn-primary btn-block" type="submit">Complete &amp; release crew</button>
+          <button class="btn btn-primary btn-block" type="submit">Complete &amp; score (10 pts)</button>
         </form>
       {% else %}
         <h3 class="mt-1">Case closed</h3>
-        <p class="small muted mt-1">Status is <strong>{{ incident.status }}</strong>. No further workflow actions remain.</p>
+        <p class="small muted mt-1">Status is <strong>{{ incident.status }}</strong>. Credibility scores have been recorded.</p>
       {% endif %}
 
       {% if user and user.role == 'super_admin' %}

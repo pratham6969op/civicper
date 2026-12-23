@@ -48,9 +48,10 @@
   const code = container.dataset.code;
   const steps = [
     { key: "Reported", label: "Reported" },
+    { key: "Inspection Dispatched", label: "Inspecting" },
     { key: "Verified", label: "Verified" },
     { key: "Resources Assigned", label: "Assigned" },
-    { key: "Work In Progress", label: "In Progress" },
+    { key: "Work In Progress", label: "Working" },
     { key: "Completed", label: "Completed" },
   ];
 

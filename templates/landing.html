@@ -27,15 +27,15 @@
         <div class="hero-trust">
           <span>
             <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
-            No login required
+            Mobile OTP verified
           </span>
           <span>
             <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
-            GPS auto-pin
+            10-pt Credibility System
           </span>
           <span>
             <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
-            Before &amp; after proof
+            <a href="{{ url_for('public.credibility_board') }}" style="font-weight:700">Live scorecards →</a>
           </span>
         </div>
 
@@ -134,8 +134,8 @@
         <strong>{{ stats.active }}</strong>
       </article>
       <article class="stat-tile is-brand">
-        <span>Resolution rate</span>
-        <strong>{{ stats.rate }}%</strong>
+        <span>Avg Admin Score</span>
+        <strong>{{ ('%.1f'|format(stats.avg_admin_score) ~ '/10') if stats.avg_admin_score is not none else (stats.rate ~ '%') }}</strong>
       </article>
       <article class="stat-tile">
         <span>Resolved</span>

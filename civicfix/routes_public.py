@@ -123,17 +123,27 @@ def citizen_login():
                 next_url=next_url,
             ), 400
 
-        # Invalidate previous unused OTPs for this phone
-        OtpCode.query.filter_by(phone=phone, used=False).update({"used": True})
-        otp_code = f"{secrets.randbelow(10**6):06d}"
-        db.session.add(OtpCode(
-            phone=phone,
-            code_hash=generate_password_hash(otp_code),
-            expires_at=utcnow() + timedelta(minutes=OTP_EXPIRY_MINUTES),
-            attempts=0,
-            used=False,
-        ))
-        db.session.commit()
+        try:
+            # Invalidate previous unused OTPs for this phone
+            OtpCode.query.filter_by(phone=phone, used=False).update({"used": True})
+            otp_code = f"{secrets.randbelow(10**6):06d}"
+            db.session.add(OtpCode(
+                phone=phone,
+                code_hash=generate_password_hash(otp_code),
+                expires_at=utcnow() + timedelta(minutes=OTP_EXPIRY_MINUTES),
+                attempts=0,
+                used=False,
+            ))
+            db.session.commit()
+        except SQLAlchemyError:
+            db.session.rollback()
+            logging.exception("Failed to create OTP record (check that `flask --app app upgrade-db` has been run)")
+            return render_template(
+                "citizen_login.html",
+                error="OTP service database is not ready yet. Please run `flask --app app upgrade-db` and try again.",
+                phone=phone,
+                next_url=next_url,
+            ), 503
 
         sms_sent = _send_otp_sms(phone, otp_code)
         session["otp_phone"] = phone

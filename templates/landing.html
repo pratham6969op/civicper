@@ -1,0 +1,210 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import cat_icon %}
+{% block title %}CivicFix · Report & Track Civic Issues in Pune{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div class="container">
+    <div class="hero-grid">
+      <div class="hero-copy">
+        <span class="pill pill-brand"><span class="pulse-dot"></span> Live civic dispatch · Pune</span>
+        <h1>Fix your city,<br><span class="gradient-word">in under a minute.</span></h1>
+        <p class="hero-lead">
+          Snap a photo, drop a pin, and send potholes, water leaks, broken streetlights, or garbage straight to the right municipal crew—with live tracking until it’s fixed.
+        </p>
+
+        <div class="hero-actions">
+          <a href="{{ url_for('public.report') }}" class="btn btn-primary btn-lg">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            Report an issue
+          </a>
+          <a href="{{ url_for('public.track') }}" class="btn btn-secondary btn-lg">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+            Track a ticket
+          </a>
+        </div>
+
+        <div class="hero-trust">
+          <span>
+            <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
+            No login required
+          </span>
+          <span>
+            <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
+            GPS auto-pin
+          </span>
+          <span>
+            <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
+            Before &amp; after proof
+          </span>
+        </div>
+
+        <div class="quick-categories">
+          <div class="quick-cat-label">Quick report</div>
+          <div class="quick-cat-scroll">
+            {% for name in ['Roads', 'Water', 'Electricity', 'Sanitation', 'Public Safety', 'Traffic'] %}
+            <a href="{{ url_for('public.report', category=name) }}" class="quick-cat-chip">
+              {{ cat_icon(name, 'icon icon-sm') }}
+              <span>{{ name }}</span>
+            </a>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+
+      <div class="hero-visual" aria-label="Live ticket preview">
+        <div class="dispatch-stage">
+          <div class="dispatch-glow"></div>
+          <div class="float-badge top-left">
+            <svg class="icon icon-sm" style="color:var(--accent)" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>
+            GPS pinned
+          </div>
+
+          {% set sample = stats.recent %}
+          <article class="dispatch-card">
+            <div class="dispatch-head">
+              <span class="ticket-chip">{{ sample.code if sample else 'CIV-0104' }}</span>
+              <span class="tier-badge {{ sample.tier if sample else 'high' }}">{{ sample.tier if sample else 'high' }}</span>
+            </div>
+            <h2 class="dispatch-title">{{ (sample.sub_issue if sample else 'Main road pothole') | capitalize }}</h2>
+            <p class="dispatch-desc">
+              {{ (sample.description if sample else 'Deep pothole near bus stop slowing evening traffic and creating skidding risk.') | truncate(95) }}
+            </p>
+
+            <div class="dispatch-map-strip">
+              <div class="dispatch-pin-loc">
+                <span class="pin-ring">
+                  <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>
+                </span>
+                <div>
+                  <div>{{ (sample.address if sample else 'JM Road, Pune') | truncate(28) }}</div>
+                  <small class="muted">{{ (sample.department if sample else 'roads') | capitalize }} Dept</small>
+                </div>
+              </div>
+              <span class="status-pill is-progress">{{ sample.status if sample else 'In Progress' }}</span>
+            </div>
+
+            {% set pct = 20 %}
+            {% if sample %}
+              {% if sample.status == 'Verified' %}{% set pct = 42 %}
+              {% elif sample.status == 'Resources Assigned' %}{% set pct = 62 %}
+              {% elif sample.status == 'Work In Progress' %}{% set pct = 80 %}
+              {% elif sample.status == 'Completed' %}{% set pct = 100 %}{% endif %}
+            {% else %}{% set pct = 68 %}{% endif %}
+            <div class="dispatch-progress-bar" aria-hidden="true"><span style="width: {{ pct }}%"></span></div>
+
+            <div class="dispatch-steps">
+              <div class="dispatch-step">
+                <span class="dispatch-dot"></span>
+                <div><strong>Reported &amp; Triaged</strong><small>Auto-routed to {{ (sample.department if sample else 'roads') | capitalize }}</small></div>
+                <span class="mono small muted">✓</span>
+              </div>
+              <div class="dispatch-step">
+                <span class="dispatch-dot {% if pct < 42 %}is-idle{% endif %}"></span>
+                <div><strong>Verified by Department</strong><small>SLA timer locked in</small></div>
+                <span class="mono small muted">{% if pct >= 42 %}✓{% else %}…{% endif %}</span>
+              </div>
+              <div class="dispatch-step">
+                <span class="dispatch-dot {% if pct < 80 %}is-idle{% endif %}"></span>
+                <div><strong>Crew Dispatched</strong><small>Before/after photo proof</small></div>
+                <span class="mono small muted">{% if pct >= 100 %}✓{% elif pct >= 62 %}Live{% else %}Next{% endif %}</span>
+              </div>
+            </div>
+          </article>
+
+          <div class="float-badge bottom-right">
+            <svg class="icon icon-sm" style="color:var(--brand)" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/><path d="M9.5 12l1.8 1.8 3.2-3.4"/></svg>
+            Photo verified
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="stats-band">
+  <div class="container">
+    <div class="stats-grid">
+      <article class="stat-tile">
+        <span>Total reports</span>
+        <strong>{{ stats.total }}</strong>
+      </article>
+      <article class="stat-tile is-accent">
+        <span>Active cases</span>
+        <strong>{{ stats.active }}</strong>
+      </article>
+      <article class="stat-tile is-brand">
+        <span>Resolution rate</span>
+        <strong>{{ stats.rate }}%</strong>
+      </article>
+      <article class="stat-tile">
+        <span>Resolved</span>
+        <strong>{{ stats.completed }}</strong>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="section-head">
+      <div>
+        <span class="eyebrow">How it works</span>
+        <h2>Built for speed on your phone</h2>
+      </div>
+      <a href="{{ url_for('public.report') }}" class="btn btn-soft btn-sm">Start a report →</a>
+    </div>
+    <div class="steps-grid">
+      <article class="step-card">
+        <div class="step-num">01</div>
+        <h3>Snap &amp; compress</h3>
+        <p>Take a photo straight from your camera or upload a short clip. Images compress automatically on your phone for slow networks.</p>
+      </article>
+      <article class="step-card">
+        <div class="step-num">02</div>
+        <h3>Pick category &amp; pin</h3>
+        <p>Select a category (sub-issues are optional), tap live GPS or drag the map pin—no typing long addresses.</p>
+      </article>
+      <article class="step-card">
+        <div class="step-num">03</div>
+        <h3>Track live to closure</h3>
+        <p>Receive a ticket ID immediately, watch department progress every 30 seconds, and verify completion photos.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="section-head">
+      <div>
+        <span class="eyebrow">All departments</span>
+        <h2>What can you report?</h2>
+      </div>
+    </div>
+    <div class="cat-dir-grid">
+      {% for name, meta in categories.items() %}
+      <a href="{{ url_for('public.report', category=name) }}" class="cat-dir-card">
+        <span class="cat-icon-box">{{ cat_icon(name) }}</span>
+        <div>
+          <strong>{{ name }}</strong>
+          <small>{{ meta.department }} dept</small>
+        </div>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="cta-banner">
+      <div>
+        <h2>Spot something broken nearby?</h2>
+        <p>Submit anonymously in 60 seconds and help keep Pune moving safely.</p>
+      </div>
+      <a href="{{ url_for('public.report') }}" class="btn btn-light btn-lg">Report now →</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

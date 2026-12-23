@@ -1,24 +1,40 @@
 {% extends "staff/base_staff.html" %}
 {% block title %}Staff login · CivicFix{% endblock %}
+
 {% block content %}
 <div class="login-shell">
   <form class="login-card" method="post">
     <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+    <span class="eyebrow">Municipal Operations</span>
     <h1>Staff login</h1>
-    {% if error %}<div class="alert error" role="alert">{{ error }}</div>{% endif %}
-    <label for="username">Username</label>
-    <input id="username" name="username" autocomplete="username" required>
-    <label for="password">Password</label>
-    <input id="password" name="password" type="password" autocomplete="current-password" required>
-    <button class="primary full" type="submit">Login</button>
-    <p class="staff-login-help">Each department account can see and manage only incidents assigned to that department. The super-admin account can access every department.</p>
-    <details class="demo-logins">
+    <p class="muted small mt-1 mb-2">Department accounts manage only their own incidents. Super-admin can access all departments.</p>
+
+    {% if error %}
+    <div class="alert error" role="alert">
+      <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+      <span>{{ error }}</span>
+    </div>
+    {% endif %}
+
+    <div class="field">
+      <label for="username">Username</label>
+      <input id="username" name="username" type="text" autocomplete="username" placeholder="e.g. roads" required>
+    </div>
+    <div class="field">
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter password" required>
+    </div>
+    <button class="btn btn-primary btn-lg btn-block" type="submit">Sign in</button>
+
+    <details class="demo-box">
       <summary>View demo staff accounts</summary>
-      <div><strong>Super admin</strong><br><code>admin / admin123</code></div>
-      <div><strong>Electricity</strong><br><code>electricity / elec123</code></div>
-      <div><strong>Water</strong><br><code>water / water123</code></div>
-      <div><strong>Roads</strong><br><code>roads / roads123</code></div>
-      <div><strong>Sanitation</strong><br><code>sanitation / sanit123</code></div>
+      <div class="demo-grid">
+        <div class="demo-row"><strong>Super admin</strong><code>admin / admin123</code></div>
+        <div class="demo-row"><strong>Electricity</strong><code>electricity / elec123</code></div>
+        <div class="demo-row"><strong>Water</strong><code>water / water123</code></div>
+        <div class="demo-row"><strong>Roads</strong><code>roads / roads123</code></div>
+        <div class="demo-row"><strong>Sanitation</strong><code>sanitation / sanit123</code></div>
+      </div>
     </details>
   </form>
 </div>

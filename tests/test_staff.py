@@ -72,3 +72,46 @@ def test_citizen_submission_reaches_confirmation(app, client):
         incident = Incident.query.filter_by(address="JM Road, Pune").one()
         assert incident.code.startswith("CIV-")
         assert len(incident.code) <= 20
+
+
+def test_citizen_submission_without_sub_issue_allowed(app, client):
+    response = client.post("/report/submit", data={
+        "_csrf_token": "unused",
+        "category": "Roads",
+        "sub_issue": "",
+        "description": "Road surface has several cracks near the crossing.",
+        "address": "Baner, Pune",
+        "latitude": "bad-lat",
+        "longitude": "",
+    })
+    assert response.status_code == 200
+    with app.app_context():
+        incident = Incident.query.filter_by(address="Baner, Pune").one()
+        assert incident.sub_issue == "General Roads issue"
+        assert incident.department == "roads"
+        assert incident.tier == "medium"
+        assert incident.latitude is None
+
+
+def test_citizen_submission_invalid_sub_issue_rejected(app, client):
+    response = client.post("/report/submit", data={
+        "_csrf_token": "unused",
+        "category": "Roads",
+        "sub_issue": "not-a-real-sub-issue",
+        "description": "Road surface has several cracks near the crossing.",
+        "address": "Baner, Pune",
+    })
+    assert response.status_code == 400
+
+
+def test_public_and_staff_pages_render(app, client, seed_users):
+    assert client.get("/").status_code == 200
+    assert client.get("/report").status_code == 200
+    assert client.get("/report?category=Roads").status_code == 200
+    assert client.get("/track").status_code == 200
+    assert client.get("/staff/login").status_code == 200
+    create_incident(app, department="water")
+    login(client, "admin")
+    assert client.get("/staff/dashboard").status_code == 200
+    assert client.get("/staff/resources").status_code == 200
+    assert client.get("/staff/incidents/CIV-TEST").status_code == 200

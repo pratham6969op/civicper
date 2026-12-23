@@ -1,15 +1,49 @@
 {% extends "base.html" %}
 {% block title %}Report submitted · CivicFix{% endblock %}
+
 {% block content %}
-<div class="container confirmation">
-  <div class="success-icon">✓</div>
-  <p class="eyebrow">Report submitted</p>
-  <h1>Your ticket ID</h1>
-  <button class="ticket-code" id="copy-ticket" data-code="{{ incident.code }}" title="Copy ticket ID">{{ incident.code }}</button>
-  <p id="copy-message" class="muted" aria-live="polite"></p>
-  <div><span class="tier-badge {{ incident.tier }}">{{ incident.tier }}</span></div>
-  <p><strong>Estimated completion:</strong><br>{{ incident.estimated_completion.strftime('%d %b %Y, %I:%M %p') }}</p>
-  <a class="primary full" href="{{ url_for('public.track', code=incident.code) }}">Track this report</a>
+<div class="container-narrow confirm-wrap">
+  <div class="confirm-card">
+    <div class="confirm-icon">
+      <svg class="icon" style="width:38px;height:38px;stroke-width:2.5" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
+    </div>
+    <span class="eyebrow">Report submitted</span>
+    <h1 class="mt-1">We’ve logged your issue</h1>
+    <p class="muted mt-1">Save your ticket ID below to track live updates from the {{ incident.department }} department.</p>
+
+    <button type="button" class="ticket-copy-box" id="copy-ticket" data-code="{{ incident.code }}" title="Tap to copy ticket ID">
+      <span class="code">{{ incident.code }}</span>
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+    </button>
+    <p id="copy-message" class="small muted" aria-live="polite">Tap code to copy</p>
+
+    <div class="confirm-meta">
+      <div>
+        <small>Priority</small>
+        <strong class="mt-1"><span class="tier-badge {{ incident.tier }}">{{ incident.tier }}</span></strong>
+      </div>
+      <div>
+        <small>Department</small>
+        <strong style="text-transform:capitalize">{{ incident.department }}</strong>
+      </div>
+      <div>
+        <small>Category</small>
+        <strong>{{ incident.category }}</strong>
+      </div>
+      <div>
+        <small>Estimated completion</small>
+        <strong>{{ incident.estimated_completion.strftime('%d %b, %I:%M %p') }}</strong>
+      </div>
+    </div>
+
+    <div class="confirm-actions">
+      <a class="btn btn-primary btn-lg btn-block" href="{{ url_for('public.track', code=incident.code) }}">Track this report</a>
+      <a class="btn btn-secondary btn-block" href="{{ url_for('public.report') }}">Report another issue</a>
+    </div>
+  </div>
 </div>
-<script src="{{ url_for('static', filename='js/confirmation.js') }}"></script>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/confirmation.js') }}?v=2"></script>
 {% endblock %}

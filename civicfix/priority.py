@@ -14,11 +14,17 @@ ESCALATION_WORDS = (
 def classify(category, sub_issue, description):
     default_tier = "low"
     category_config = CATEGORIES.get(category)
+    sub_issue_text = str(sub_issue or "").strip()
     if category_config:
-        for name, tier in category_config["sub_issues"]:
-            if name.lower() == str(sub_issue).lower():
-                default_tier = tier
-                break
+        matched = False
+        if sub_issue_text:
+            for name, tier in category_config["sub_issues"]:
+                if name.lower() == sub_issue_text.lower():
+                    default_tier = tier
+                    matched = True
+                    break
+        if not matched and category != "Other":
+            default_tier = "medium"
 
     tier = default_tier
     text = (description or "").lower()

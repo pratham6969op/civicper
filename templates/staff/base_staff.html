@@ -1,27 +1,88 @@
+{% from "partials/icons.html" import brand_mark, theme_toggle %}
 <!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{% block title %}CivicFix Staff{% endblock %}</title>
-  <meta name="theme-color" content="#174f7e">
+  <meta name="theme-color" content="#0b6e5c">
+  <script>
+    (function () {
+      var t = localStorage.getItem("civicfix_theme");
+      if (t !== "light" && t !== "dark") {
+        t = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      }
+      document.documentElement.setAttribute("data-theme", t);
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261220">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v=2">
   {% block head %}{% endblock %}
 </head>
-<body class="staff-body">
-  {% if session.user_id %}
-  <header class="staff-header">
-    <a class="brand" href="{{ url_for('staff.dashboard') }}">CivicFix Staff</a>
-    <nav>
-      <a href="{{ url_for('staff.dashboard') }}">Dashboard</a>
-      <a href="{{ url_for('staff.resources') }}">Resources</a>
-      <form method="post" action="{{ url_for('staff.logout') }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token }}"><button class="link-button" type="submit">Logout</button></form>
-    </nav>
+<body class="{% if session.user_id %}has-bottom-nav{% endif %}">
+  <header class="topbar">
+    <div class="container-wide topbar-inner">
+      <a class="brand" href="{{ url_for('staff.dashboard') if session.user_id else url_for('public.home') }}">
+        <span class="brand-mark">{{ brand_mark() }}</span>
+        <span>CivicFix</span>
+        <span class="brand-sub">Staff</span>
+      </a>
+      {% if session.user_id %}
+      <nav class="nav-desktop" aria-label="Staff navigation">
+        <a href="{{ url_for('staff.dashboard') }}" class="{% if request.endpoint in ('staff.dashboard', 'staff.incident') %}is-active{% endif %}">Dashboard</a>
+        <a href="{{ url_for('staff.resources') }}" class="{% if request.endpoint == 'staff.resources' %}is-active{% endif %}">Resources</a>
+        <a href="{{ url_for('public.home') }}">Public Site</a>
+      </nav>
+      {% endif %}
+      <div class="topbar-actions">
+        {{ theme_toggle() }}
+        {% if session.user_id %}
+        <form method="post" action="{{ url_for('staff.logout') }}">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="btn btn-secondary btn-sm">Logout</button>
+        </form>
+        {% else %}
+        <a href="{{ url_for('public.home') }}" class="btn btn-secondary btn-sm">Public Site</a>
+        {% endif %}
+      </div>
+    </div>
   </header>
+
+  <main>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+      <div class="container-wide mt-2">
+        {% for category, message in messages %}
+        <div class="alert {{ category if category in ('error', 'success', 'info', 'warn') else 'info' }}" role="status">
+          <span>{{ message }}</span>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+
+  {% if session.user_id %}
+  <nav class="bottom-nav" style="grid-template-columns:repeat(3,1fr)" aria-label="Staff mobile navigation">
+    <a href="{{ url_for('staff.dashboard') }}" class="{% if request.endpoint in ('staff.dashboard', 'staff.incident') %}is-active{% endif %}">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+      <span>Dashboard</span>
+    </a>
+    <a href="{{ url_for('staff.resources') }}" class="{% if request.endpoint == 'staff.resources' %}is-active{% endif %}">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      <span>Resources</span>
+    </a>
+    <a href="{{ url_for('public.home') }}">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+      <span>Public</span>
+    </a>
+  </nav>
   {% endif %}
-  <main>{% block content %}{% endblock %}</main>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}?v=2"></script>
+  {% block scripts %}{% endblock %}
 </body>
 </html>

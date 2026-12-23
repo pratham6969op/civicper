@@ -1,73 +1,218 @@
 {% extends "base.html" %}
-{% block title %}Report a civic issue · CivicFix{% endblock %}
+{% from "partials/icons.html" import cat_icon, theme_toggle %}
+{% block title %}Report an issue · CivicFix{% endblock %}
+{% block body_class %}wizard-body{% endblock %}
+
 {% block head %}
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 {% endblock %}
-{% block content %}
-<div class="container report-shell">
-  <div class="progress-steps" aria-label="Report progress">
-    <span class="active" data-step-indicator="1">1 Photo</span><span data-step-indicator="2">2 Category</span><span data-step-indicator="3">3 Location</span><span data-step-indicator="4">4 Details</span>
+
+{% block header %}
+<header class="wizard-topbar">
+  <div class="container-narrow wizard-topbar-inner">
+    <a href="{{ url_for('public.home') }}" class="icon-btn" aria-label="Back to home">
+      <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+    </a>
+    <div class="wizard-step-meta">
+      <strong id="wizard-step-title">Add photo or video</strong>
+      <span id="wizard-step-count">Step 1 of 4</span>
+    </div>
+    {{ theme_toggle() }}
   </div>
-  {% if errors %}<div class="alert error" role="alert">{% for error in errors %}<div>{{ error }}</div>{% endfor %}</div>{% endif %}
-  <form id="report-form" action="{{ url_for('public.report_submit') }}" method="post" enctype="multipart/form-data">
+  <div class="wizard-progress-track">
+    <div class="wizard-progress-fill" id="wizard-progress-fill"></div>
+  </div>
+</header>
+{% endblock %}
+
+{% block footer %}{% endblock %}
+{% block bottom_nav %}{% endblock %}
+
+{% block content %}
+<div class="container-narrow wizard-shell">
+  <div class="wizard-step-pills" aria-label="Report steps">
+    <button type="button" class="wizard-pill is-active" data-goto="1"><span class="num">1</span>Media</button>
+    <button type="button" class="wizard-pill" data-goto="2"><span class="num">2</span>Category</button>
+    <button type="button" class="wizard-pill" data-goto="3"><span class="num">3</span>Location</button>
+    <button type="button" class="wizard-pill" data-goto="4"><span class="num">4</span>Details</button>
+  </div>
+
+  {% if errors %}
+  <div class="alert error" role="alert" id="server-errors">
+    <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+    <div>{% for error in errors %}<div>{{ error }}</div>{% endfor %}</div>
+  </div>
+  {% endif %}
+
+  <form id="report-form" action="{{ url_for('public.report_submit') }}" method="post" enctype="multipart/form-data" novalidate>
     <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
     <input type="hidden" id="latitude" name="latitude" value="{{ form.latitude if form else '' }}">
     <input type="hidden" id="longitude" name="longitude" value="{{ form.longitude if form else '' }}">
+    <input type="hidden" id="category" name="category" value="{{ (form.category if form else '') or initial_category or '' }}">
+    <input type="hidden" id="sub_issue" name="sub_issue" value="{{ form.sub_issue if form else '' }}">
+    <!-- Single real file input fed by either camera or gallery -->
+    <input type="file" id="photo-input" name="photo" accept="image/*" hidden>
 
-    <section class="report-step active" data-step="1">
-      <p class="eyebrow">Step 1 of 4</p>
+    <!-- STEP 1: Media -->
+    <section class="report-step is-active" data-step="1">
+      <span class="eyebrow">Step 1 · Optional</span>
       <h1>Add a photo or video</h1>
-      <p class="muted">A clear photo helps authorities act faster.</p>
-      <div class="upload-grid">
-        <label class="upload-card"><span class="upload-icon">📷</span><strong>Upload photo</strong><input id="photo-input" type="file" name="photo" accept="image/*" capture="environment"></label>
-        <label class="upload-card"><span class="upload-icon">🎥</span><strong>Upload video</strong><input id="video-input" type="file" name="video" accept="video/*"></label>
+      <p class="step-sub">Visual proof helps crews bring the right equipment on the first visit.</p>
+
+      <div class="media-actions">
+        <label class="upload-tile is-primary">
+          <span class="upload-icon-wrap">
+            <svg class="icon icon-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          </span>
+          <strong>Take a photo</strong>
+          <small>Opens phone camera</small>
+          <input id="camera-input" type="file" accept="image/*" capture="environment">
+        </label>
+
+        <label class="upload-tile">
+          <span class="upload-icon-wrap">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg>
+          </span>
+          <strong>Gallery</strong>
+          <small>Auto-compressed</small>
+          <input id="gallery-input" type="file" accept="image/*">
+        </label>
+
+        <label class="upload-tile">
+          <span class="upload-icon-wrap">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M22 8l-6 4 6 4V8z"/></svg>
+          </span>
+          <strong>Short video</strong>
+          <small>Up to 4 MB</small>
+          <input id="video-input" type="file" name="video" accept="video/*">
+        </label>
       </div>
-      <div id="media-preview" class="preview"></div>
-      <button type="button" class="secondary full" data-next="2">Continue without photo</button>
+
+      <div id="media-preview" class="media-preview-box"></div>
     </section>
 
+    <!-- STEP 2: Category + Optional Sub-issue -->
     <section class="report-step" data-step="2">
-      <p class="eyebrow">Step 2 of 4</p>
-      <h1>Choose a category</h1>
-      <div id="ai-suggestion" class="alert" hidden></div>
-      <div class="category-grid">
-        {% set icons = {'Roads':'🛣️','Water':'💧','Electricity':'⚡','Sanitation':'🗑️','Parks & Trees':'🌳','Traffic':'🚦','Public Transport':'🚌','Public Safety':'🚨','Animals':'🐕','Property Damage':'🏗️','Other':'📍'} %}
-        {% for name in categories %}
-        <button type="button" class="category-card" data-category="{{ name }}"><span>{{ icons[name] }}</span><strong>{{ name }}</strong></button>
+      <span class="eyebrow">Step 2 · Required</span>
+      <h1>What’s the issue?</h1>
+      <p class="step-sub">Tap the best matching category so we route it to the right team.</p>
+
+      <div class="cat-select-grid" id="category-grid">
+        {% for name, meta in categories.items() %}
+        <button type="button" class="cat-select-card" data-category="{{ name }}">
+          <span class="cat-icon-box">{{ cat_icon(name) }}</span>
+          <div>
+            <strong>{{ name }}</strong>
+            <small>{{ meta.department }}</small>
+          </div>
+        </button>
         {% endfor %}
       </div>
-      <input type="hidden" id="category" name="category" value="{{ form.category if form else '' }}">
-      <div id="sub-issues" class="choice-list"></div>
-      <input type="hidden" id="sub_issue" name="sub_issue" value="{{ form.sub_issue if form else '' }}">
-      <div class="step-actions"><button type="button" class="secondary" data-back="1">Back</button><button type="button" class="primary" data-next="3">Continue</button></div>
+
+      <div id="sub-issue-panel" class="sub-issue-panel" hidden>
+        <div class="sub-issue-header">
+          <div>
+            <strong>Specific type</strong>
+            <span class="optional-tag">Optional</span>
+          </div>
+          <button type="button" class="sub-chip-clear" id="clear-sub-issue" hidden>Clear</button>
+        </div>
+        <p class="muted small mb-1">Select one if you know it, or tap Continue to skip.</p>
+        <div id="sub-issues" class="sub-issue-chips"></div>
+      </div>
     </section>
 
+    <!-- STEP 3: Location -->
     <section class="report-step" data-step="3">
-      <p class="eyebrow">Step 3 of 4</p>
-      <h1>Pin the exact location</h1>
-      <button type="button" id="location-button" class="primary full">Use my live location</button>
-      <div id="location-message" class="muted" role="status"></div>
-      <div id="map" aria-label="Issue location map"></div>
-      <label for="address">Address</label>
-      <input id="address" name="address" value="{{ form.address if form else '' }}" required>
-      <div class="step-actions"><button type="button" class="secondary" data-back="2">Back</button><button type="button" class="primary" data-next="4">Continue</button></div>
+      <span class="eyebrow">Step 3 · Required</span>
+      <h1>Pin the location</h1>
+      <p class="step-sub">Tap the button for GPS, or tap anywhere on the map and drag the pin.</p>
+
+      <button type="button" id="location-button" class="btn btn-primary btn-block">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8"/></svg>
+        <span id="location-btn-label">Use my live location</span>
+      </button>
+      <div id="location-message" class="map-loc-status" role="status" aria-live="polite"></div>
+
+      <div class="map-shell">
+        <div id="map" class="leaflet-canvas" aria-label="Interactive issue location map"></div>
+        <div class="map-overlay-hint">Tap map or drag pin</div>
+      </div>
+
+      <div class="field mt-2">
+        <label for="address">Street / landmark address</label>
+        <input id="address" name="address" type="text" placeholder="e.g. Near JM Road bus stop, Shivajinagar, Pune" value="{{ form.address if form else '' }}" required autocomplete="street-address">
+      </div>
     </section>
 
+    <!-- STEP 4: Details & Submit -->
     <section class="report-step" data-step="4">
-      <p class="eyebrow">Step 4 of 4</p>
-      <h1>Describe the issue</h1>
-      <label for="description">Description <span aria-hidden="true">*</span></label>
-      <textarea id="description" name="description" minlength="10" required>{{ form.description if form else '' }}</textarea>
-      <label for="reporter_name">Name (optional)</label>
-      <input id="reporter_name" name="reporter_name" value="{{ form.reporter_name if form else '' }}">
-      <label for="reporter_phone">Mobile number (optional)</label>
-      <input id="reporter_phone" name="reporter_phone" inputmode="numeric" maxlength="10" value="{{ form.reporter_phone if form else '' }}">
-      <p class="privacy-note">Name and phone are visible only to municipal authorities.</p>
-      <div class="step-actions"><button type="button" class="secondary" data-back="3">Back</button><button type="submit" class="primary" id="submit-report">Submit report</button></div>
+      <span class="eyebrow">Step 4 · Finish</span>
+      <h1>Describe the problem</h1>
+      <p class="step-sub">Quick summary of your report—tap any item to edit.</p>
+
+      <div class="review-chips">
+        <button type="button" class="review-chip" data-goto="1">
+          <span class="rc-thumb" id="rc-media-icon">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          </span>
+          <div style="min-width:0"><strong>Media</strong><span id="rc-media-text">None added</span></div>
+        </button>
+        <button type="button" class="review-chip" data-goto="2">
+          <span class="rc-thumb">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+          </span>
+          <div style="min-width:0"><strong>Category</strong><span id="rc-cat-text">Not selected</span></div>
+        </button>
+        <button type="button" class="review-chip" data-goto="3">
+          <span class="rc-thumb">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>
+          </span>
+          <div style="min-width:0"><strong>Location</strong><span id="rc-loc-text">Not pinned</span></div>
+        </button>
+      </div>
+
+      <div class="field">
+        <label for="description">Description <span>*</span></label>
+        <textarea id="description" name="description" minlength="10" placeholder="What happened and how urgent is it? (at least 10 characters)" required>{{ form.description if form else '' }}</textarea>
+        <div class="char-row">
+          <span id="desc-count">0 / 10 min chars</span>
+          <span id="urgent-hint" class="urgent-hint" hidden>⚡ Urgent keyword — priority boosted</span>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="reporter_name">Your name <span class="optional-tag">Optional</span></label>
+        <input id="reporter_name" name="reporter_name" type="text" placeholder="Leave blank to stay anonymous" value="{{ form.reporter_name if form else '' }}" autocomplete="name">
+      </div>
+
+      <div class="field">
+        <label for="reporter_phone">Mobile number <span class="optional-tag">Optional</span></label>
+        <input id="reporter_phone" name="reporter_phone" type="tel" inputmode="numeric" maxlength="10" placeholder="10-digit number for updates" value="{{ form.reporter_phone if form else '' }}" autocomplete="tel">
+      </div>
+
+      <div class="alert">
+        <svg class="icon icon-sm" style="color:var(--brand)" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/></svg>
+        <span class="small">Your name and mobile number are private and only visible to authorized municipal staff.</span>
+      </div>
     </section>
   </form>
 </div>
+
+<!-- Sticky Thumb-Zone Action Bar -->
+<div class="wizard-dock">
+  <div class="wizard-dock-inner">
+    <button type="button" id="dock-back" class="btn btn-secondary btn-back" hidden>Back</button>
+    <button type="button" id="dock-next" class="btn btn-primary btn-lg btn-next">Skip &amp; Continue</button>
+    <button type="submit" form="report-form" id="dock-submit" class="btn btn-primary btn-lg btn-next" hidden>Submit report</button>
+  </div>
+</div>
+
 <script id="category-data" type="application/json">{{ categories | tojson }}</script>
+<script id="escalation-words" type="application/json">{{ escalation_words | tojson }}</script>
+{% endblock %}
+
+{% block scripts %}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="{{ url_for('static', filename='js/report.js') }}"></script>
+<script src="{{ url_for('static', filename='js/report.js') }}?v=2"></script>
 {% endblock %}

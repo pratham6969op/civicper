@@ -1,23 +1,128 @@
+/* Safe DOM rendering for live ticket tracker + reliable mini map */
 (function () {
-  const container = document.getElementById("track-data");
+  const searchForm = document.getElementById("track-search-form");
+  const codeInput = document.getElementById("track-code");
+  if (searchForm && codeInput) {
+    searchForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const val = codeInput.value.trim().toUpperCase();
+      if (val) window.location.href = `/track/${encodeURIComponent(val)}`;
+    });
+  }
+
   const recentList = document.getElementById("recent-list");
   if (recentList) {
-    const recent = JSON.parse(localStorage.getItem("civicfix_recent") || "[]");
-    if (recent.length) recentList.innerHTML = recent.map(code => `<a href="/track/${encodeURIComponent(code)}">${code}</a>`).join("<br>");
+    try {
+      const recent = JSON.parse(localStorage.getItem("civicfix_recent") || "[]");
+      if (recent.length) {
+        recentList.innerHTML = "";
+        const wrap = document.createElement("div");
+        wrap.className = "recent-chips";
+        recent.forEach((c) => {
+          const a = document.createElement("a");
+          a.className = "recent-chip";
+          a.href = `/track/${encodeURIComponent(c)}`;
+          a.textContent = c;
+          wrap.appendChild(a);
+        });
+        recentList.appendChild(wrap);
+      }
+    } catch (_) {}
   }
+
+  const container = document.getElementById("track-data");
   if (!container) return;
+
+  const mapEl = document.getElementById("track-map");
+  if (mapEl && container.dataset.lat && container.dataset.lon && window.L) {
+    const lat = parseFloat(container.dataset.lat);
+    const lon = parseFloat(container.dataset.lon);
+    if (!Number.isNaN(lat) && !Number.isNaN(lon)) {
+      const map = L.map(mapEl).setView([lat, lon], 16);
+      CivicFix.attachReliableTiles(map);
+      L.marker([lat, lon]).addTo(map);
+      CivicFix.keepMapSized(map, mapEl);
+    }
+  }
+
   const code = container.dataset.code;
-  const steps = ["Reported","Verified","Resources Assigned","Work In Progress","Completed"];
-  function render(data) {
-    const stepIndex = steps.indexOf(data.status);
-    document.getElementById("status-stepper").innerHTML = steps.map((step,i) =>
-      `<span class="${i <= stepIndex ? "done" : ""}">${step}</span>`).join("");
-    document.getElementById("timeline").innerHTML = data.timeline.map(e =>
-      `<article><strong>${e.status}</strong><span>${new Date(e.created_at).toLocaleString()} · ${e.actor}</span>${e.note ? `<p>${e.note}</p>` : ""}</article>`).join("");
+  const steps = [
+    { key: "Reported", label: "Reported" },
+    { key: "Verified", label: "Verified" },
+    { key: "Resources Assigned", label: "Assigned" },
+    { key: "Work In Progress", label: "In Progress" },
+    { key: "Completed", label: "Completed" },
+  ];
+
+  function renderStepper(status) {
+    const stepper = document.getElementById("status-stepper");
+    if (!stepper) return;
+    stepper.innerHTML = "";
+    const activeIdx = steps.findIndex((s) => s.key === status);
+    steps.forEach((s, idx) => {
+      const node = document.createElement("div");
+      node.className = "step-node";
+      if (idx < activeIdx || (status === "Completed" && idx === activeIdx)) {
+        node.classList.add("is-done");
+      } else if (idx === activeIdx) {
+        node.classList.add("is-current");
+      }
+      const circle = document.createElement("span");
+      circle.className = "step-circle";
+      circle.textContent = idx < activeIdx || status === "Completed" ? "✓" : String(idx + 1);
+      const label = document.createElement("span");
+      label.className = "step-label";
+      label.textContent = s.label;
+      node.appendChild(circle);
+      node.appendChild(label);
+      stepper.appendChild(node);
+    });
   }
-  function refresh() {
-    fetch(`/api/incidents/${encodeURIComponent(code)}`).then(r => r.ok ? r.json() : null).then(data => { if(data) render(data); });
+
+  function renderTimeline(events) {
+    const timeline = document.getElementById("timeline");
+    if (!timeline) return;
+    timeline.innerHTML = "";
+    if (!events || !events.length) {
+      const p = document.createElement("p");
+      p.className = "muted small";
+      p.textContent = "No updates recorded yet.";
+      timeline.appendChild(p);
+      return;
+    }
+    events.slice().reverse().forEach((e) => {
+      const item = document.createElement("article");
+      item.className = "timeline-item";
+      const title = document.createElement("strong");
+      title.textContent = e.status;
+      const meta = document.createElement("time");
+      meta.textContent = `${new Date(e.created_at).toLocaleString()} · ${e.actor}`;
+      item.appendChild(title);
+      item.appendChild(meta);
+      if (e.note) {
+        const note = document.createElement("p");
+        note.textContent = e.note;
+        item.appendChild(note);
+      }
+      timeline.appendChild(item);
+    });
   }
-  refresh();
-  setInterval(refresh,30000);
+
+  function refresh(showFeedback) {
+    fetch(`/api/incidents/${encodeURIComponent(code)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!data) return;
+        renderStepper(data.status);
+        renderTimeline(data.timeline);
+        if (showFeedback && window.CivicFix) CivicFix.showToast("Status updated");
+      })
+      .catch(() => {});
+  }
+
+  const refreshBtn = document.getElementById("manual-refresh");
+  if (refreshBtn) refreshBtn.addEventListener("click", () => refresh(true));
+
+  refresh(false);
+  setInterval(() => refresh(false), 30000);
 })();

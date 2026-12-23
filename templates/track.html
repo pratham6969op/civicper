@@ -1,33 +1,118 @@
 {% extends "base.html" %}
 {% block title %}Track report · CivicFix{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+{% endblock %}
+
 {% block content %}
-<div class="container">
-  <div class="track-search">
-    <h1>Track a report</h1>
-    <form action="{{ url_for('public.track') }}" method="get" onsubmit="event.preventDefault(); window.location='/track/'+document.getElementById('track-code').value.trim();">
-      <label for="track-code">Ticket ID</label>
-      <div class="search-row"><input id="track-code" value="{{ code or '' }}" placeholder="CIV-0001"><button class="primary" type="submit">Track</button></div>
+<div class="container-narrow track-page">
+  <section class="track-hero">
+    <span class="eyebrow" style="color:rgba(255,255,255,0.78)">Live ticket tracker</span>
+    <h1 class="mt-1">Track your report</h1>
+    <p>Enter your ticket ID to see real-time progress, assigned crew updates, and completion photos.</p>
+    <form id="track-search-form" action="{{ url_for('public.track') }}" method="get">
+      <div class="track-search-row">
+        <label for="track-code" class="sr-only">Ticket ID</label>
+        <input id="track-code" type="text" value="{{ code or '' }}" placeholder="CIV-0001" autocomplete="off">
+        <button class="btn" type="submit">Track</button>
+      </div>
     </form>
+  </section>
+
+  {% if not_found %}
+  <div class="alert error" role="alert">
+    <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+    <span>No report found for <strong class="mono">{{ code }}</strong>. Double-check the ID and try again.</span>
   </div>
-  {% if not_found %}<div class="alert error">No report found for {{ code }}.</div>{% endif %}
+  {% endif %}
+
   {% if incident %}
-  <div id="track-data" data-code="{{ incident.code }}">
-    <article class="detail-card">
-      <div class="detail-heading"><div><p class="eyebrow">{{ incident.code }}</p><h2>{{ incident.sub_issue }}</h2></div><span class="tier-badge {{ incident.tier }}">{{ incident.tier }}</span></div>
-      <p><strong>Location:</strong> {{ incident.address }}</p>
-      <p><strong>Estimated completion:</strong> <span id="eta">{{ incident.estimated_completion.strftime('%d %b %Y, %I:%M %p') }}</span></p>
-      {% if incident.status == 'Rejected' %}<div class="alert error"><strong>Rejected</strong><br>{{ incident.rejected_reason }}</div>{% endif %}
-      <div id="status-stepper" class="status-stepper" aria-label="Progress"></div>
+  <div id="track-data" data-code="{{ incident.code }}" data-lat="{{ incident.latitude or '' }}" data-lon="{{ incident.longitude or '' }}" class="stack">
+    <article class="card">
+      <div class="detail-top">
+        <div>
+          <span class="ticket-chip">{{ incident.code }}</span>
+          <h2>{{ incident.sub_issue }}</h2>
+        </div>
+        <span class="tier-badge {{ incident.tier }}">{{ incident.tier }}</span>
+      </div>
+
+      {% if incident.status == 'Rejected' %}
+      <div class="alert error mt-2">
+        <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M15 9l-6 6M9 9l6 6"/></svg>
+        <div><strong>Report Rejected</strong><br>{{ incident.rejected_reason }}</div>
+      </div>
+      {% else %}
+      <div class="stepper-scroll">
+        <div id="status-stepper" class="status-stepper" aria-label="Report progress"></div>
+      </div>
+      {% endif %}
+
+      <div class="info-grid">
+        <div class="info-tile">
+          <small>Department</small>
+          <strong style="text-transform:capitalize">{{ incident.department }}</strong>
+        </div>
+        <div class="info-tile">
+          <small>Estimated completion</small>
+          <strong id="eta">{{ incident.estimated_completion.strftime('%d %b %Y, %I:%M %p') }}</strong>
+        </div>
+        <div class="info-tile" style="grid-column:1 / -1">
+          <small>Location</small>
+          <strong>{{ incident.address }}</strong>
+        </div>
+      </div>
+
+      <div class="live-bar">
+        <span style="display:inline-flex;align-items:center;gap:0.45rem"><span class="pulse-dot"></span> Auto-updates every 30s</span>
+        <button type="button" id="manual-refresh" class="btn btn-soft btn-sm">Refresh now</button>
+      </div>
     </article>
-    <div class="before-after">
-      {% if incident.photo_url %}<figure><strong>Before</strong><img src="{{ incident.photo_url }}" alt="Before photo"></figure>{% else %}<figure class="placeholder"><strong>Before</strong><span>No photo submitted</span></figure>{% endif %}
-      {% if incident.status == 'Completed' and incident.completion_photo_url %}<figure><strong>After</strong><img src="{{ incident.completion_photo_url }}" alt="Completed work photo"></figure>{% endif %}
+
+    {% if incident.latitude and incident.longitude %}
+    <section class="card">
+      <h3 class="mb-1">Pinned location</h3>
+      <div class="map-shell" style="margin:0">
+        <div id="track-map" class="leaflet-canvas map-mini" aria-label="Incident location map"></div>
+      </div>
+    </section>
+    {% endif %}
+
+    <div class="photo-compare">
+      <figure class="photo-card">
+        <figcaption><span>Before (Citizen photo)</span><span class="pill">Submitted</span></figcaption>
+        {% if incident.photo_url %}
+        <img src="{{ incident.photo_url }}" alt="Before photo" data-zoomable>
+        {% else %}
+        <div class="photo-placeholder">No photo attached</div>
+        {% endif %}
+      </figure>
+      <figure class="photo-card">
+        <figcaption><span>After (Completion proof)</span><span class="pill {% if incident.completion_photo_url %}pill-brand{% endif %}">{% if incident.completion_photo_url %}Done{% else %}Pending{% endif %}</span></figcaption>
+        {% if incident.status == 'Completed' and incident.completion_photo_url %}
+        <img src="{{ incident.completion_photo_url }}" alt="After completion photo" data-zoomable>
+        {% else %}
+        <div class="photo-placeholder">Available once work is completed</div>
+        {% endif %}
+      </figure>
     </div>
-    <section class="detail-card"><h2>Timeline</h2><div id="timeline" class="timeline"></div></section>
+
+    <section class="card">
+      <h3 class="mb-1">Activity timeline</h3>
+      <div id="timeline" class="timeline"></div>
+    </section>
   </div>
   {% else %}
-  <section id="recent-reports" class="detail-card"><h2>Your recent reports</h2><div id="recent-list" class="muted">No recent reports on this device.</div></section>
+  <section class="card">
+    <h3 class="mb-1">Recent reports on this device</h3>
+    <div id="recent-list" class="muted small">No recent reports saved on this device yet.</div>
+  </section>
   {% endif %}
 </div>
-<script src="{{ url_for('static', filename='js/track.js') }}"></script>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="{{ url_for('static', filename='js/track.js') }}?v=2"></script>
 {% endblock %}

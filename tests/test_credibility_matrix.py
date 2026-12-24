@@ -8,8 +8,9 @@ from datetime import timedelta
 import pytest
 
 from civicfix.config import CATEGORIES
-from civicfix.credibility import score_admin, score_citizen, score_team
-from civicfix.models import Incident, utcnow
+from civicfix.credibility import record_incident_scores, score_admin, score_citizen, score_team
+from civicfix.models import (Assignment, Citizen, CredibilityEvent, Incident, Resource,
+                             User, db, utcnow)
 from civicfix.priority import classify
 
 
@@ -22,6 +23,31 @@ def test_category_admin_team_citizen_performance_matrix(app, category, performan
     sub_issue, base_tier = cfg["sub_issues"][case % len(cfg["sub_issues"])]
     now = utcnow()
     good = performance == "good"
+
+    # Give each participant an established, midrange rating before this job.
+    # The new incident must be persisted and folded into their rolling average.
+    admin = User(username=f"{category}-{performance}-{case}", password_hash="test",
+                 role="department", department=cfg["department"], display_name="Test Admin")
+    team = Resource(name=f"{category} Response {case}", type="crew",
+                    department=cfg["department"], status="busy")
+    citizen = Citizen(phone=f"9{case:09d}", name="Test Reporter", reports_count=1)
+    db.session.add_all([admin, team, citizen])
+    db.session.flush()
+    prior = Incident(
+        code=f"OLD-{case:03}-{performance[0]}-{len(category):02}",
+        category=category, sub_issue=sub_issue, department=cfg["department"],
+        description="Prior scored civic incident", tier=base_tier, status="Completed",
+        address="Pune", estimated_completion=now,
+    )
+    db.session.add(prior)
+    db.session.flush()
+    for actor_type, actor_id in (("admin", admin.id), ("team", team.id),
+                                 ("citizen", citizen.id)):
+        db.session.add(CredibilityEvent(
+            incident_id=prior.id, actor_type=actor_type, actor_id=actor_id,
+            score=6.0, max_score=10.0, breakdown_json="[]", summary="Prior average",
+        ))
+    db.session.flush()
 
     # Vary elapsed times across each set while keeping good cases inside the
     # category SLA and bad cases well outside it.
@@ -40,6 +66,8 @@ def test_category_admin_team_citizen_performance_matrix(app, category, performan
         tier=base_tier,
         status="Completed",
         address="Pune",
+        citizen_id=citizen.id,
+        handled_by_id=admin.id,
         latitude=18.52 if good else None,
         longitude=73.85 if good else None,
         photo_url="citizen-before.jpg" if good else None,
@@ -55,6 +83,13 @@ def test_category_admin_team_citizen_performance_matrix(app, category, performan
         estimated_completion=eta,
         completed_at=now if good else now + timedelta(hours=8),
     )
+    db.session.add(incident)
+    db.session.flush()
+    assignment = Assignment(incident_id=incident.id, resource_id=team.id,
+                            assigned_at=incident.assigned_at or now,
+                            arrived_at=incident.arrived_at)
+    db.session.add(assignment)
+    db.session.flush()
 
     admin_score, admin_breakdown, _ = score_admin(incident)
     team_score, team_breakdown, _ = score_team(incident)
@@ -74,6 +109,14 @@ def test_category_admin_team_citizen_performance_matrix(app, category, performan
         assert admin_score < 5
         assert team_score < 5
         assert citizen_score < 8
+
+    record_incident_scores(incident, admin_user=admin)
+    db.session.flush()
+    for actor, score in ((admin, admin_score), (team, team_score),
+                         (citizen, citizen_score)):
+        assert actor.rating_count == 2
+        assert actor.avg_rating == round((6.0 + score) / 2, 2)
+    assert CredibilityEvent.query.filter_by(incident_id=incident.id).count() == 3
 
     # Every configured report type keeps a valid priority classification.
     tier, hours = classify(category, sub_issue, incident.description)

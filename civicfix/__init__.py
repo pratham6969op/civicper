@@ -47,6 +47,11 @@ def create_app(config=None):
             session["_csrf_token"] = secrets.token_hex(32)
         from .auth import current_user, current_citizen
         from .credibility import standing_for_admin, standing_for_citizen, rating_band
+        from .translations import (
+            t, t_category, t_sub_issue, t_status, t_tier, t_dept, t_standing,
+            get_lang, SUPPORTED_LANGS, LANG_LABELS, js_translations,
+        )
+        lang = get_lang()
         return {
             "csrf_token": session["_csrf_token"],
             "current_user": current_user,
@@ -54,6 +59,17 @@ def create_app(config=None):
             "standing_for_admin": standing_for_admin,
             "standing_for_citizen": standing_for_citizen,
             "rating_band": rating_band,
+            "t": t,
+            "t_category": t_category,
+            "t_sub_issue": t_sub_issue,
+            "t_status": t_status,
+            "t_tier": t_tier,
+            "t_dept": t_dept,
+            "t_standing": t_standing,
+            "current_lang": lang,
+            "supported_langs": SUPPORTED_LANGS,
+            "lang_labels": LANG_LABELS,
+            "i18n_js": js_translations(lang),
         }
 
     return app

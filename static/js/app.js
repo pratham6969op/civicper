@@ -107,7 +107,25 @@
     return refresh;
   }
 
-  window.CivicFix = { showToast, attachReliableTiles, keepMapSized };
+  let i18nTable = {};
+  function loadI18n() {
+    const el = document.getElementById("i18n-data");
+    if (!el) return;
+    try {
+      i18nTable = JSON.parse(el.textContent) || {};
+    } catch (_) {
+      i18nTable = {};
+    }
+  }
+  function tr(key, fallback) {
+    if (i18nTable && Object.prototype.hasOwnProperty.call(i18nTable, key)) {
+      return i18nTable[key];
+    }
+    return fallback !== undefined ? fallback : key;
+  }
+  loadI18n();
+
+  window.CivicFix = { showToast, attachReliableTiles, keepMapSized, t: tr };
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", () => {

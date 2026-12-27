@@ -6,8 +6,8 @@
 
   button.addEventListener("click", () => {
     const done = () => {
-      if (msg) msg.textContent = "Copied to clipboard";
-      if (window.CivicFix) CivicFix.showToast(`Copied ${code}`);
+      if (msg) msg.textContent = msg.dataset.copied || "Copied to clipboard";
+      if (window.CivicFix) CivicFix.showToast(`${CivicFix.t("js_copied", "Copied")} ${code}`);
     };
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(code).then(done).catch(done);

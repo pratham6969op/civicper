@@ -37,15 +37,16 @@
   const urgentHint = document.getElementById("urgent-hint");
   const phoneInput = document.getElementById("reporter_phone");
 
+  const tr = (k, fb) => (window.CivicFix ? CivicFix.t(k, fb) : fb || k);
   const STEP_TITLES = {
-    1: "Add photo or video",
-    2: "Choose a category",
-    3: "Pin the location",
-    4: "Describe the problem",
+    1: tr("step1_title", "Add photo or video"),
+    2: tr("step2_title", "Choose a category"),
+    3: tr("step3_title", "Pin the location"),
+    4: tr("step4_title", "Describe the problem"),
   };
 
   let currentStep = 1;
-  let mediaLabel = "None added";
+  let mediaLabel = tr("rc_none", "None added");
   let mediaThumbUrl = null;
   let map = null;
   let marker = null;
@@ -63,11 +64,11 @@
     dockNext.hidden = currentStep === 4;
     if (currentStep === 1) {
       const hasMedia = (photoInput.files && photoInput.files.length) || (videoInput.files && videoInput.files.length);
-      dockNext.textContent = hasMedia ? "Continue" : "Skip & Continue";
+      dockNext.textContent = hasMedia ? tr("dock_continue", "Continue") : tr("dock_skip_continue", "Skip & Continue");
     } else if (currentStep === 2) {
-      dockNext.textContent = "Continue";
+      dockNext.textContent = tr("dock_continue", "Continue");
     } else if (currentStep === 3) {
-      dockNext.textContent = "Continue to details";
+      dockNext.textContent = tr("dock_continue_details", "Continue to details");
     }
   }
 
@@ -87,8 +88,10 @@
     }
     const cat = catInput.value;
     const sub = subInput.value;
-    document.getElementById("rc-cat-text").textContent = cat ? (sub ? `${cat} · ${sub}` : cat) : "Not selected";
-    document.getElementById("rc-loc-text").textContent = addressInput.value.trim() || (latInput.value ? "Pinned on map" : "Not pinned");
+    const catDisp = cat ? tr(`cat_${cat}`, cat) : "";
+    const subDisp = sub ? tr(`sub_${sub.toLowerCase()}`, sub) : "";
+    document.getElementById("rc-cat-text").textContent = cat ? (sub ? `${catDisp} · ${subDisp}` : catDisp) : tr("rc_not_selected", "Not selected");
+    document.getElementById("rc-loc-text").textContent = addressInput.value.trim() || (latInput.value ? tr("js_pinned_on_map", "Pinned on map") : tr("rc_not_pinned", "Not pinned"));
   }
 
   function showStep(n) {
@@ -102,7 +105,7 @@
     });
     progressFill.style.width = `${target * 25}%`;
     stepTitle.textContent = STEP_TITLES[target];
-    stepCount.textContent = `Step ${target} of 4`;
+    stepCount.textContent = tr("js_step_of", "Step {n} of 4").replace("{n}", String(target));
     updateDock();
     if (target === 3) ensureMap();
     if (target === 4) updateReviewSummary();
@@ -111,11 +114,11 @@
 
   function validateStep(step) {
     if (step === 2 && !catInput.value) {
-      CivicFix.showToast("Please choose a category first");
+      CivicFix.showToast(tr("js_choose_category", "Please choose a category first"));
       return false;
     }
     if (step === 3 && !addressInput.value.trim()) {
-      CivicFix.showToast("Pin the map or enter an address");
+      CivicFix.showToast(tr("js_add_location", "Pin the map or enter an address"));
       addressInput.focus();
       return false;
     }
@@ -132,7 +135,7 @@
     btn.addEventListener("click", () => {
       const dest = Number(btn.dataset.goto);
       if (dest > currentStep && currentStep === 2 && !catInput.value) {
-        CivicFix.showToast("Please choose a category first");
+        CivicFix.showToast(tr("js_choose_category", "Please choose a category first"));
         return;
       }
       showStep(dest);
@@ -199,13 +202,13 @@
     const rm = document.createElement("button");
     rm.type = "button";
     rm.className = "media-remove-btn";
-    rm.textContent = "Remove";
+    rm.textContent = tr("js_remove", "Remove");
     rm.addEventListener("click", () => {
       photoInput.value = "";
       cameraInput.value = "";
       galleryInput.value = "";
       videoInput.value = "";
-      mediaLabel = "None added";
+      mediaLabel = tr("rc_none", "None added");
       mediaThumbUrl = null;
       preview.innerHTML = "";
       updateDock();
@@ -233,11 +236,11 @@
     }
     const url = URL.createObjectURL(finalFile);
     const sizeText = finalFile.size < originalSize
-      ? `Photo ready · ${formatBytes(originalSize)} → ${formatBytes(finalFile.size)}`
-      : `Photo ready · ${formatBytes(finalFile.size)}`;
-    mediaLabel = "Photo attached";
+      ? `${tr("js_photo_ready", "Photo ready")} · ${formatBytes(originalSize)} → ${formatBytes(finalFile.size)}`
+      : `${tr("js_photo_ready", "Photo ready")} · ${formatBytes(finalFile.size)}`;
+    mediaLabel = tr("js_photo_attached", "Photo attached");
     renderPreview("image", url, sizeText);
-    CivicFix.showToast("Photo attached");
+    CivicFix.showToast(tr("js_photo_attached", "Photo attached"));
     setTimeout(() => {
       if (currentStep === 1) showStep(2);
     }, 550);
@@ -254,14 +257,14 @@
       preview.innerHTML = "";
       const err = document.createElement("div");
       err.className = "alert error";
-      err.textContent = "Video exceeds 4 MB. Please pick a shorter clip or upload a photo.";
+      err.textContent = tr("js_video_too_large", "Video exceeds 4 MB. Please pick a shorter clip or upload a photo.");
       preview.appendChild(err);
       updateDock();
       return;
     }
     const url = URL.createObjectURL(file);
-    mediaLabel = "Video attached";
-    renderPreview("video", url, `Video ready · ${formatBytes(file.size)}`);
+    mediaLabel = tr("js_video_ready", "Video ready");
+    renderPreview("video", url, `${tr("js_video_ready", "Video ready")} · ${formatBytes(file.size)}`);
     setTimeout(() => {
       if (currentStep === 1) showStep(2);
     }, 550);
@@ -279,7 +282,8 @@
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "sub-chip";
-      btn.textContent = name;
+      btn.dataset.value = name;
+      btn.textContent = tr(`sub_${name.toLowerCase()}`, name);
       btn.classList.toggle("is-selected", subInput.value === name);
       btn.addEventListener("click", () => {
         if (subInput.value === name) {
@@ -288,7 +292,7 @@
           subInput.value = name;
         }
         Array.from(subList.querySelectorAll(".sub-chip")).forEach((b) =>
-          b.classList.toggle("is-selected", b.textContent === subInput.value)
+          b.classList.toggle("is-selected", b.dataset.value === subInput.value)
         );
         clearSubBtn.hidden = !subInput.value;
       });
@@ -368,7 +372,7 @@
     }
     if (pan) map.setView([lat, lon], Math.max(map.getZoom(), 16));
     locMsg.className = "map-loc-status is-ok";
-    locMsg.textContent = `Pin set (${Number(lat).toFixed(4)}, ${Number(lon).toFixed(4)})`;
+    locMsg.textContent = `${tr("js_pin_set", "Pin set")} (${Number(lat).toFixed(4)}, ${Number(lon).toFixed(4)})`;
   }
 
   function reverseGeocode(lat, lon) {
@@ -378,12 +382,12 @@
         if (d && d.display_name) {
           addressInput.value = d.display_name;
           locMsg.className = "map-loc-status is-ok";
-          locMsg.textContent = "Address found — edit below if needed.";
+          locMsg.textContent = tr("js_address_found", "Address found — edit below if needed.");
         }
       })
       .catch(() => {
         locMsg.className = "map-loc-status is-err";
-        locMsg.textContent = "Couldn't look up street name — please type the address below.";
+        locMsg.textContent = tr("js_address_lookup_fail", "Couldn't look up street name — please type the address below.");
       });
   }
 
@@ -391,23 +395,23 @@
     ensureMap();
     if (!navigator.geolocation) {
       locMsg.className = "map-loc-status is-err";
-      locMsg.textContent = "GPS unavailable. Tap the map to place the pin.";
+      locMsg.textContent = tr("js_gps_unavailable", "GPS unavailable. Tap the map to place the pin.");
       return;
     }
     locBtn.disabled = true;
-    locBtnLabel.textContent = "Finding your location…";
+    locBtnLabel.textContent = tr("js_finding_location", "Finding your location…");
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         locBtn.disabled = false;
-        locBtnLabel.textContent = "Update my live location";
+        locBtnLabel.textContent = tr("js_update_location", "Update my live location");
         placeMarker(pos.coords.latitude, pos.coords.longitude, true);
         reverseGeocode(pos.coords.latitude, pos.coords.longitude);
       },
       () => {
         locBtn.disabled = false;
-        locBtnLabel.textContent = "Use my live location";
+        locBtnLabel.textContent = tr("use_live_location", "Use my live location");
         locMsg.className = "map-loc-status is-err";
-        locMsg.textContent = "Location permission denied. Tap the map or enter the address.";
+        locMsg.textContent = tr("js_gps_denied", "Location permission denied. Tap the map or enter the address.");
       },
       { enableHighAccuracy: true, timeout: 10000 }
     );
@@ -417,7 +421,9 @@
   function updateDescMeta() {
     const val = descInput.value || "";
     const len = val.trim().length;
-    descCount.textContent = len >= 10 ? `${len} chars · Ready` : `${len} / 10 min chars`;
+    descCount.textContent = len >= 10
+      ? `${len} · ${tr("js_ready", "Ready")}`
+      : `${len} / 10 ${tr("js_min_chars", "min chars")}`;
     descCount.style.color = len >= 10 ? "var(--low)" : "var(--muted)";
     const lower = val.toLowerCase();
     const hit = escalationWords.some((w) => lower.includes(w));
@@ -434,31 +440,30 @@
     if (!catInput.value) {
       e.preventDefault();
       showStep(2);
-      CivicFix.showToast("Please choose a category");
+      CivicFix.showToast(tr("js_choose_category", "Please choose a category first"));
       return;
     }
     if (!addressInput.value.trim()) {
       e.preventDefault();
       showStep(3);
-      CivicFix.showToast("Please add the issue location");
+      CivicFix.showToast(tr("js_add_location", "Pin the map or enter an address"));
       return;
     }
     if (descInput.value.trim().length < 10) {
       e.preventDefault();
       showStep(4);
-      CivicFix.showToast("Description needs at least 10 characters");
+      CivicFix.showToast(tr("js_desc_min", "Description needs at least 10 characters"));
       descInput.focus();
       return;
     }
     if (phoneInput.value && phoneInput.value.length !== 10) {
       e.preventDefault();
       showStep(4);
-      CivicFix.showToast("Mobile number must be 10 digits");
       phoneInput.focus();
       return;
     }
     dockSubmit.disabled = true;
-    dockSubmit.textContent = "Submitting…";
+    dockSubmit.textContent = tr("js_submitting", "Submitting…");
   });
 
   // Jump straight to the right step on server error reload or ?category= prefill

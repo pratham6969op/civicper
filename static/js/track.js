@@ -47,12 +47,12 @@
 
   const code = container.dataset.code;
   const steps = [
-    { key: "Reported", label: "Reported" },
-    { key: "Inspection Dispatched", label: "Inspecting" },
-    { key: "Verified", label: "Verified" },
-    { key: "Resources Assigned", label: "Assigned" },
-    { key: "Work In Progress", label: "Working" },
-    { key: "Completed", label: "Completed" },
+    { key: "Reported", label: CivicFix.t("status_Reported", "Reported") },
+    { key: "Inspection Dispatched", label: CivicFix.t("status_Inspection Dispatched", "Inspecting") },
+    { key: "Verified", label: CivicFix.t("status_Verified", "Verified") },
+    { key: "Resources Assigned", label: CivicFix.t("status_Resources Assigned", "Assigned") },
+    { key: "Work In Progress", label: CivicFix.t("status_Work In Progress", "Working") },
+    { key: "Completed", label: CivicFix.t("status_Completed", "Completed") },
   ];
 
   function renderStepper(status) {
@@ -87,7 +87,7 @@
     if (!events || !events.length) {
       const p = document.createElement("p");
       p.className = "muted small";
-      p.textContent = "No updates recorded yet.";
+      p.textContent = CivicFix.t("js_no_updates", "No updates recorded yet.");
       timeline.appendChild(p);
       return;
     }
@@ -95,7 +95,7 @@
       const item = document.createElement("article");
       item.className = "timeline-item";
       const title = document.createElement("strong");
-      title.textContent = e.status;
+      title.textContent = CivicFix.t(`status_${e.status}`, e.status);
       const meta = document.createElement("time");
       meta.textContent = `${new Date(e.created_at).toLocaleString()} · ${e.actor}`;
       item.appendChild(title);
@@ -116,7 +116,7 @@
         if (!data) return;
         renderStepper(data.status);
         renderTimeline(data.timeline);
-        if (showFeedback && window.CivicFix) CivicFix.showToast("Status updated");
+        if (showFeedback && window.CivicFix) CivicFix.showToast(CivicFix.t("js_status_updated", "Status updated"));
       })
       .catch(() => {});
   }

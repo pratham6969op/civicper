@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Track report · CivicFix{% endblock %}
+{% block title %}{{ t('track_title') }}{% endblock %}
 
 {% block head %}
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
@@ -8,14 +8,14 @@
 {% block content %}
 <div class="container-narrow track-page">
   <section class="track-hero">
-    <span class="eyebrow" style="color:rgba(255,255,255,0.78)">Live ticket tracker</span>
-    <h1 class="mt-1">Track your report</h1>
-    <p>Enter your ticket ID to see real-time progress, assigned crew updates, and completion photos.</p>
+    <span class="eyebrow" style="color:rgba(255,255,255,0.78)">{{ t('track_eyebrow') }}</span>
+    <h1 class="mt-1">{{ t('track_heading') }}</h1>
+    <p>{{ t('track_sub') }}</p>
     <form id="track-search-form" action="{{ url_for('public.track') }}" method="get">
       <div class="track-search-row">
-        <label for="track-code" class="sr-only">Ticket ID</label>
+        <label for="track-code" class="sr-only">{{ t('ticket_id_label') }}</label>
         <input id="track-code" type="text" value="{{ code or '' }}" placeholder="CIV-0001" autocomplete="off">
-        <button class="btn" type="submit">Track</button>
+        <button class="btn" type="submit">{{ t('track_btn') }}</button>
       </div>
     </form>
   </section>
@@ -23,7 +23,7 @@
   {% if not_found %}
   <div class="alert error" role="alert">
     <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
-    <span>No report found for <strong class="mono">{{ code }}</strong>. Double-check the ID and try again.</span>
+    <span>{{ t('not_found_msg') }} <strong class="mono">{{ code }}</strong>. {{ t('not_found_hint') }}</span>
   </div>
   {% endif %}
 
@@ -33,15 +33,15 @@
       <div class="detail-top">
         <div>
           <span class="ticket-chip">{{ incident.code }}</span>
-          <h2>{{ incident.sub_issue }}</h2>
+          <h2>{{ t_sub_issue(incident.sub_issue) }}</h2>
         </div>
-        <span class="tier-badge {{ incident.tier }}">{{ incident.tier }}</span>
+        <span class="tier-badge {{ incident.tier }}">{{ t_tier(incident.tier) }}</span>
       </div>
 
       {% if incident.status == 'Rejected' %}
       <div class="alert error mt-2">
         <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M15 9l-6 6M9 9l6 6"/></svg>
-        <div><strong>Report Rejected</strong><br>{{ incident.rejected_reason }}</div>
+        <div><strong>{{ t('report_rejected') }}</strong><br>{{ incident.rejected_reason }}</div>
       </div>
       {% else %}
       <div class="stepper-scroll">
@@ -51,40 +51,40 @@
 
       <div class="info-grid">
         <div class="info-tile">
-          <small>Department</small>
-          <strong style="text-transform:capitalize">{{ incident.department }}</strong>
+          <small>{{ t('label_department') }}</small>
+          <strong>{{ t_dept(incident.department) }}</strong>
         </div>
         <div class="info-tile">
-          <small>Estimated completion</small>
+          <small>{{ t('label_eta') }}</small>
           <strong id="eta">{{ incident.estimated_completion.strftime('%d %b %Y, %I:%M %p') }}</strong>
         </div>
         {% if incident.inspection_team_name %}
         <div class="info-tile">
-          <small>Checking team</small>
+          <small>{{ t('checking_team') }}</small>
           <strong>{{ incident.inspection_team_name }}</strong>
         </div>
         {% endif %}
         {% if incident.extension_count %}
         <div class="info-tile">
-          <small>ETA extended ({{ incident.extension_count }}x)</small>
+          <small>{{ t('eta_extended') }} ({{ incident.extension_count }}x)</small>
           <strong>{{ incident.extension_reason }}</strong>
         </div>
         {% endif %}
         <div class="info-tile" style="grid-column:1 / -1">
-          <small>Location</small>
+          <small>{{ t('rc_location') }}</small>
           <strong>{{ incident.address }}</strong>
         </div>
       </div>
 
       <div class="live-bar">
-        <span style="display:inline-flex;align-items:center;gap:0.45rem"><span class="pulse-dot"></span> Auto-updates every 30s</span>
-        <button type="button" id="manual-refresh" class="btn btn-soft btn-sm">Refresh now</button>
+        <span style="display:inline-flex;align-items:center;gap:0.45rem"><span class="pulse-dot"></span> {{ t('auto_updates') }}</span>
+        <button type="button" id="manual-refresh" class="btn btn-soft btn-sm">{{ t('refresh_now') }}</button>
       </div>
     </article>
 
     {% if incident.latitude and incident.longitude %}
     <section class="card">
-      <h3 class="mb-1">Pinned location</h3>
+      <h3 class="mb-1">{{ t('pinned_location') }}</h3>
       <div class="map-shell" style="margin:0">
         <div id="track-map" class="leaflet-canvas map-mini" aria-label="Incident location map"></div>
       </div>
@@ -93,69 +93,69 @@
 
     <div class="photo-compare">
       <figure class="photo-card">
-        <figcaption><span>Before (Citizen photo)</span><span class="pill">Submitted</span></figcaption>
+        <figcaption><span>{{ t('before_photo') }}</span><span class="pill">{{ t('submitted_pill') }}</span></figcaption>
         {% if incident.photo_url %}
         <img src="{{ incident.photo_url }}" alt="Before photo" data-zoomable>
         {% else %}
-        <div class="photo-placeholder">No photo attached</div>
+        <div class="photo-placeholder">{{ t('no_photo_attached') }}</div>
         {% endif %}
       </figure>
       <figure class="photo-card">
-        <figcaption><span>After (Completion proof)</span><span class="pill {% if incident.completion_photo_url %}pill-brand{% endif %}">{% if incident.completion_photo_url %}Done{% else %}Pending{% endif %}</span></figcaption>
+        <figcaption><span>{{ t('after_photo') }}</span><span class="pill {% if incident.completion_photo_url %}pill-brand{% endif %}">{{ t('done_pill') if incident.completion_photo_url else t('pending_pill') }}</span></figcaption>
         {% if incident.status == 'Completed' and incident.completion_photo_url %}
         <img src="{{ incident.completion_photo_url }}" alt="After completion photo" data-zoomable>
         {% else %}
-        <div class="photo-placeholder">Available once work is completed</div>
+        <div class="photo-placeholder">{{ t('after_pending') }}</div>
         {% endif %}
       </figure>
     </div>
 
     {% if can_rate %}
     <section class="card" id="rate-work-card">
-      <span class="eyebrow">Your feedback</span>
-      <h3 class="mt-1">Rate completed work</h3>
-      <p class="small muted mt-1">Let us know if the issue was actually resolved. This does not change your reporter score.</p>
+      <span class="eyebrow">{{ t('feedback_eyebrow') }}</span>
+      <h3 class="mt-1">{{ t('rate_work_title') }}</h3>
+      <p class="small muted mt-1">{{ t('rate_work_sub') }}</p>
       <form method="post" action="{{ url_for('public.rate_completed_work', code=incident.code) }}" class="mt-2">
         <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
 
         <div class="field">
-          <label>Was it fixed?</label>
-          <div class="yesno-group" role="radiogroup" aria-label="Was it fixed?">
+          <label>{{ t('was_it_fixed') }}</label>
+          <div class="yesno-group" role="radiogroup" aria-label="{{ t('was_it_fixed') }}">
             <label class="yesno-pill">
               <input type="radio" name="was_fixed" value="yes" required>
-              <span>Yes, fixed</span>
+              <span>{{ t('yes_fixed') }}</span>
             </label>
             <label class="yesno-pill is-no">
               <input type="radio" name="was_fixed" value="no" required>
-              <span>No, not fixed</span>
+              <span>{{ t('no_not_fixed') }}</span>
             </label>
           </div>
         </div>
 
         <div class="field">
-          <label>Star rating (1–5)</label>
-          <div class="star-picker" role="radiogroup" aria-label="Star rating">
+          <label>{{ t('star_rating_label') }}</label>
+          <div class="star-picker" role="radiogroup" aria-label="{{ t('star_rating_label') }}">
             {% for s in [5, 4, 3, 2, 1] %}
             <input type="radio" id="star-{{ s }}" name="stars" value="{{ s }}" required>
-            <label for="star-{{ s }}" title="{{ s }} star{{ 's' if s > 1 else '' }}">★</label>
+            <label for="star-{{ s }}" title="{{ s }}">★</label>
             {% endfor %}
           </div>
         </div>
 
         <div class="field">
-          <label for="rating-comment">Comment <span class="optional-tag">Optional</span></label>
-          <textarea id="rating-comment" name="comment" maxlength="500" placeholder="Share any details about the work quality…"></textarea>
+          <label for="rating-comment">{{ t('comment_label') }} <span class="optional-tag">{{ t('optional_tag') }}</span></label>
+          <textarea id="rating-comment" name="comment" maxlength="500" placeholder="{{ t('comment_placeholder') }}"></textarea>
         </div>
 
-        <button type="submit" class="btn btn-primary btn-block">Submit rating</button>
+        <button type="submit" class="btn btn-primary btn-block">{{ t('submit_rating') }}</button>
       </form>
     </section>
     {% elif work_rating %}
     <section class="card">
       <div class="row-between">
         <div>
-          <span class="eyebrow">Citizen feedback</span>
-          <h3 class="mt-1">{{ 'Issue confirmed fixed' if work_rating.was_fixed else 'Reported as not fixed' }}</h3>
+          <span class="eyebrow">{{ t('citizen_feedback_eyebrow') }}</span>
+          <h3 class="mt-1">{{ t('issue_confirmed_fixed') if work_rating.was_fixed else t('reported_not_fixed') }}</h3>
         </div>
         <span class="score-badge {{ 'low' if work_rating.was_fixed else 'critical' }}">
           {{ '★' * work_rating.stars }}{{ '☆' * (5 - work_rating.stars) }} {{ work_rating.stars }}/5
@@ -165,7 +165,7 @@
       <p class="small mt-1">{{ work_rating.comment }}</p>
       {% endif %}
       {% if not work_rating.was_fixed %}
-      <p class="small mt-1" style="color:var(--critical);font-weight:600">Flagged for super admin review.</p>
+      <p class="small mt-1" style="color:var(--critical);font-weight:600">{{ t('flagged_super_admin') }}</p>
       {% endif %}
     </section>
     {% endif %}
@@ -173,8 +173,8 @@
     {% if cred and (cred.admin or cred.teams or cred.citizen) %}
     <section class="card">
       <div class="row-between mb-1">
-        <h3>10-Point Credibility Scorecard</h3>
-        <a href="{{ url_for('public.credibility_board') }}" class="small" style="font-weight:700">Public board →</a>
+        <h3>{{ t('cred_scorecard_title') }}</h3>
+        <a href="{{ url_for('public.credibility_board') }}" class="small" style="font-weight:700">{{ t('public_board_link') }}</a>
       </div>
       <div class="cred-grid">
         {% if cred.admin %}
@@ -183,10 +183,10 @@
             <span>{{ cred.admin.name }}</span>
             <span class="score-badge {{ cred.admin.tone }}">{{ '%.1f'|format(cred.admin.score) }} / 10</span>
           </div>
-          <small>{{ cred.admin.standing }} · {{ cred.admin.summary }}</small>
+          <small>{{ t_standing(cred.admin.standing) }} · {{ cred.admin.summary }}</small>
           {% if cred.admin.breakdown %}
           <details class="mt-1">
-            <summary class="small" style="cursor:pointer;font-weight:700;color:var(--brand)">View admin breakdown</summary>
+            <summary class="small" style="cursor:pointer;font-weight:700;color:var(--brand)">{{ t('view_admin_breakdown') }}</summary>
             <div class="cred-breakdown">
               {% for b in cred.admin.breakdown %}
               <div class="cred-row" style="background:var(--surface)">
@@ -203,20 +203,20 @@
         {% if cred.citizen %}
         <div class="cred-row">
           <div class="cred-row-top">
-            <span>Citizen Reporter ({{ cred.citizen.phone_masked }})</span>
+            <span>{{ t('citizen_reporter') }} ({{ cred.citizen.phone_masked }})</span>
             <span class="score-badge {{ cred.citizen.tone }}">{{ '%.1f'|format(cred.citizen.score) }} / 10</span>
           </div>
-          <small>{{ cred.citizen.standing }} · {{ cred.citizen.summary }}</small>
+          <small>{{ t_standing(cred.citizen.standing) }} · {{ cred.citizen.summary }}</small>
         </div>
         {% endif %}
       </div>
 
       {% if cred.teams %}
       <div class="mt-2">
-        <small class="muted" style="font-weight:700;text-transform:uppercase;letter-spacing:.05em">Response Team Rating</small>
+        <small class="muted" style="font-weight:700;text-transform:uppercase;letter-spacing:.05em">{{ t('response_team_rating') }}</small>
         <div class="recent-chips mt-1">
-          {% for t in cred.teams %}
-          <span class="score-badge {{ t.tone }}">{{ t.name }} · ★ {{ '%.1f'|format(t.score) }}/10</span>
+          {% for t_item in cred.teams %}
+          <span class="score-badge {{ t_item.tone }}">{{ t_item.name }} · ★ {{ '%.1f'|format(t_item.score) }}/10</span>
           {% endfor %}
         </div>
       </div>
@@ -225,14 +225,14 @@
     {% endif %}
 
     <section class="card">
-      <h3 class="mb-1">Activity timeline</h3>
+      <h3 class="mb-1">{{ t('activity_timeline') }}</h3>
       <div id="timeline" class="timeline"></div>
     </section>
   </div>
   {% else %}
   <section class="card">
-    <h3 class="mb-1">Recent reports on this device</h3>
-    <div id="recent-list" class="muted small">No recent reports saved on this device yet.</div>
+    <h3 class="mb-1">{{ t('recent_reports_device') }}</h3>
+    <div id="recent-list" class="muted small">{{ t('no_recent_device') }}</div>
   </section>
   {% endif %}
 </div>
@@ -240,5 +240,5 @@
 
 {% block scripts %}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="{{ url_for('static', filename='js/track.js') }}?v=2"></script>
+<script src="{{ url_for('static', filename='js/track.js') }}?v=3"></script>
 {% endblock %}

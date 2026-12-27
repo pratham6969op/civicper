@@ -1,10 +1,10 @@
 {% from "partials/icons.html" import brand_mark, theme_toggle %}
 <!doctype html>
-<html lang="en">
+<html lang="{{ current_lang }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>{% block title %}CivicFix · Pune{% endblock %}</title>
+  <title>{% block title %}CivicFix · {{ t('brand_city') }}{% endblock %}</title>
   <meta name="theme-color" content="#0b6e5c">
   <script>
     (function () {
@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v=2">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v=3">
   {% block head %}{% endblock %}
 </head>
 <body class="{% block body_class %}has-bottom-nav{% endblock %}">
@@ -28,28 +28,38 @@
       <a class="brand" href="{{ url_for('public.home') }}">
         <span class="brand-mark">{{ brand_mark() }}</span>
         <span>CivicFix</span>
-        <span class="brand-sub">Pune</span>
+        <span class="brand-sub">{{ t('brand_city') }}</span>
       </a>
       <nav class="nav-desktop" aria-label="Main navigation">
-        <a href="{{ url_for('public.home') }}" class="{% if request.endpoint == 'public.home' %}is-active{% endif %}">Home</a>
-        <a href="{{ url_for('public.report') }}" class="{% if request.endpoint in ('public.report', 'public.report_submit') %}is-active{% endif %}">Report</a>
-        <a href="{{ url_for('public.track') }}" class="{% if request.endpoint == 'public.track' %}is-active{% endif %}">Track</a>
-        <a href="{{ url_for('public.credibility_board') }}" class="{% if request.endpoint == 'public.credibility_board' %}is-active{% endif %}">Credibility</a>
+        <a href="{{ url_for('public.home') }}" class="{% if request.endpoint == 'public.home' %}is-active{% endif %}">{{ t('nav_home') }}</a>
+        <a href="{{ url_for('public.report') }}" class="{% if request.endpoint in ('public.report', 'public.report_submit') %}is-active{% endif %}">{{ t('nav_report') }}</a>
+        <a href="{{ url_for('public.track') }}" class="{% if request.endpoint == 'public.track' %}is-active{% endif %}">{{ t('nav_track') }}</a>
+        <a href="{{ url_for('public.credibility_board') }}" class="{% if request.endpoint == 'public.credibility_board' %}is-active{% endif %}">{{ t('nav_credibility') }}</a>
         {% if session.citizen_id %}
-        <a href="{{ url_for('public.citizen_account') }}" class="{% if request.endpoint == 'public.citizen_account' %}is-active{% endif %}">My Score</a>
+        <a href="{{ url_for('public.citizen_account') }}" class="{% if request.endpoint == 'public.citizen_account' %}is-active{% endif %}">{{ t('nav_my_score') }}</a>
         {% endif %}
         {% if session.user_id %}
-        <a href="{{ url_for('staff.dashboard') }}">Dashboard</a>
+        <a href="{{ url_for('staff.dashboard') }}">{{ t('nav_dashboard') }}</a>
         {% else %}
-        <a href="{{ url_for('staff.login') }}">Staff</a>
+        <a href="{{ url_for('staff.login') }}">{{ t('nav_staff') }}</a>
         {% endif %}
       </nav>
       <div class="topbar-actions">
+        <form class="lang-form" method="post" action="{{ url_for('public.set_lang') }}">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
+          <label for="lang-select" class="sr-only">{{ t('lang_label') }}</label>
+          <select id="lang-select" name="lang" class="lang-select" onchange="this.form.submit()" aria-label="{{ t('lang_label') }}">
+            {% for code in supported_langs %}
+            <option value="{{ code }}" {% if code == current_lang %}selected{% endif %}>{{ lang_labels[code] }}</option>
+            {% endfor %}
+          </select>
+        </form>
         {{ theme_toggle() }}
         {% if session.citizen_id %}
-        <a href="{{ url_for('public.report') }}" class="btn btn-primary btn-sm nav-cta-desktop">Report Issue</a>
+        <a href="{{ url_for('public.report') }}" class="btn btn-primary btn-sm nav-cta-desktop">{{ t('nav_report_issue') }}</a>
         {% else %}
-        <a href="{{ url_for('public.citizen_login', next=url_for('public.report')) }}" class="btn btn-primary btn-sm nav-cta-desktop">OTP Login</a>
+        <a href="{{ url_for('public.citizen_login', next=url_for('public.report')) }}" class="btn btn-primary btn-sm nav-cta-desktop">{{ t('nav_otp_login') }}</a>
         {% endif %}
       </div>
     </div>
@@ -74,12 +84,12 @@
   {% block footer %}
   <footer class="site-footer">
     <div class="container site-footer-inner">
-      <span>CivicFix · Pune Municipal Issue Desk</span>
+      <span>{{ t('footer_tagline') }}</span>
       <div class="footer-links">
-        <a href="{{ url_for('public.report') }}">Report</a>
-        <a href="{{ url_for('public.track') }}">Track</a>
-        <a href="{{ url_for('public.credibility_board') }}">Credibility</a>
-        <a href="{{ url_for('staff.dashboard') if session.user_id else url_for('staff.login') }}">Staff Portal</a>
+        <a href="{{ url_for('public.report') }}">{{ t('nav_report') }}</a>
+        <a href="{{ url_for('public.track') }}">{{ t('nav_track') }}</a>
+        <a href="{{ url_for('public.credibility_board') }}">{{ t('nav_credibility') }}</a>
+        <a href="{{ url_for('staff.dashboard') if session.user_id else url_for('staff.login') }}">{{ t('nav_staff_portal') }}</a>
       </div>
     </div>
   </footer>
@@ -89,26 +99,27 @@
   <nav class="bottom-nav" aria-label="Mobile navigation">
     <a href="{{ url_for('public.home') }}" class="{% if request.endpoint == 'public.home' %}is-active{% endif %}">
       <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z"/></svg>
-      <span>Home</span>
+      <span>{{ t('nav_home') }}</span>
     </a>
     <a href="{{ url_for('public.report') }}" class="nav-report-fab {% if request.endpoint in ('public.report', 'public.report_submit') %}is-active{% endif %}">
       <span class="fab-circle">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
       </span>
-      <span>Report</span>
+      <span>{{ t('nav_report') }}</span>
     </a>
     <a href="{{ url_for('public.credibility_board') }}" class="{% if request.endpoint == 'public.credibility_board' %}is-active{% endif %}">
       <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/></svg>
-      <span>Scores</span>
+      <span>{{ t('nav_scores') }}</span>
     </a>
     <a href="{{ url_for('public.citizen_account') if session.citizen_id else url_for('public.track') }}" class="{% if request.endpoint in ('public.citizen_account', 'public.track') %}is-active{% endif %}">
       <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>
-      <span>{{ 'My Score' if session.citizen_id else 'Track' }}</span>
+      <span>{{ t('nav_my_score') if session.citizen_id else t('nav_track') }}</span>
     </a>
   </nav>
   {% endblock %}
 
-  <script src="{{ url_for('static', filename='js/app.js') }}?v=2"></script>
+  <script id="i18n-data" type="application/json">{{ i18n_js | tojson }}</script>
+  <script src="{{ url_for('static', filename='js/app.js') }}?v=3"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

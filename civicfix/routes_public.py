@@ -23,8 +23,25 @@ from .credibility import (
     rating_band,
 )
 from .storage import upload_file
+from .translations import t, SUPPORTED_LANGS
 
 public_bp = Blueprint("public", __name__)
+
+
+@public_bp.route("/set-lang", methods=["POST"])
+def set_lang():
+    lang = (request.form.get("lang") or "en").strip().lower()
+    if lang in SUPPORTED_LANGS:
+        session["lang"] = lang
+    next_url = request.form.get("next") or request.referrer or ""
+    if not next_url.startswith("/") or next_url.startswith("//"):
+        from urllib.parse import urlparse
+        parsed = urlparse(next_url)
+        if parsed.path and parsed.path.startswith("/"):
+            next_url = parsed.path + (f"?{parsed.query}" if parsed.query else "")
+        else:
+            next_url = url_for("public.home")
+    return redirect(next_url)
 
 OTP_EXPIRY_MINUTES = 5
 OTP_MAX_ATTEMPTS = 5
@@ -122,7 +139,7 @@ def citizen_login():
         if not phone.isdigit() or len(phone) != 10:
             return render_template(
                 "citizen_login.html",
-                error="Please enter a valid 10-digit mobile number.",
+                error=t("err_phone_invalid"),
                 phone=phone,
                 next_url=next_url,
             ), 400
@@ -144,7 +161,7 @@ def citizen_login():
             logging.exception("Failed to create OTP record (check that `flask --app app upgrade-db` has been run)")
             return render_template(
                 "citizen_login.html",
-                error="OTP service database is not ready yet. Please run `flask --app app upgrade-db` and try again.",
+                error=t("err_otp_db_unavailable"),
                 phone=phone,
                 next_url=next_url,
             ), 503
@@ -177,7 +194,7 @@ def verify_otp():
                 "citizen_verify.html",
                 phone=phone,
                 demo_code=demo_code,
-                error="Enter the 6-digit verification code.",
+                error=t("err_otp_format"),
             ), 400
 
         otp_row = (
@@ -190,7 +207,7 @@ def verify_otp():
                 "citizen_verify.html",
                 phone=phone,
                 demo_code=demo_code,
-                error="Code not found. Please request a new OTP.",
+                error=t("err_otp_missing"),
             ), 400
         if otp_row.expires_at < utcnow():
             otp_row.used = True
@@ -199,7 +216,7 @@ def verify_otp():
                 "citizen_verify.html",
                 phone=phone,
                 demo_code=None,
-                error="OTP expired. Please request a new one.",
+                error=t("err_otp_expired"),
             ), 400
         if otp_row.attempts >= OTP_MAX_ATTEMPTS:
             otp_row.used = True
@@ -208,7 +225,7 @@ def verify_otp():
                 "citizen_verify.html",
                 phone=phone,
                 demo_code=None,
-                error="Too many wrong attempts. Please request a new OTP.",
+                error=t("err_otp_attempts"),
             ), 400
 
         otp_row.attempts += 1
@@ -219,7 +236,7 @@ def verify_otp():
                 "citizen_verify.html",
                 phone=phone,
                 demo_code=demo_code,
-                error=f"Incorrect OTP. {remaining} attempt{'s' if remaining != 1 else ''} left.",
+                error=f"{t('err_otp_wrong')} {remaining} {t('err_otp_left')}",
             ), 401
 
         otp_row.used = True
@@ -236,7 +253,7 @@ def verify_otp():
         session.pop("otp_phone", None)
         session.pop("otp_next", None)
         session.pop("otp_demo_code", None)
-        flash("Mobile number verified. You're ready to report!", "success")
+        flash(t("flash_otp_verified"), "success")
         return redirect(next_url)
 
     return render_template("citizen_verify.html", phone=phone, demo_code=demo_code)
@@ -247,7 +264,7 @@ def citizen_logout():
     session.pop("citizen_id", None)
     session.pop("otp_phone", None)
     session.pop("otp_demo_code", None)
-    flash("Signed out of citizen account.", "info")
+    flash(t("flash_signed_out"), "info")
     return redirect(url_for("public.home"))
 
 
@@ -327,14 +344,14 @@ def report_submit():
 
     errors = []
     if not category or category not in CATEGORIES:
-        errors.append("Please choose a category.")
+        errors.append(t("err_choose_category"))
     valid_sub_issues = [x[0] for x in CATEGORIES.get(category, {}).get("sub_issues", [])]
     if sub_issue and sub_issue not in valid_sub_issues:
-        errors.append("Please choose a valid sub-issue or leave it blank.")
+        errors.append(t("err_invalid_sub_issue"))
     if len(description) < 10:
-        errors.append("Description must be at least 10 characters.")
+        errors.append(t("err_desc_short"))
     if not address:
-        errors.append("Please provide a location.")
+        errors.append(t("err_missing_location"))
     if errors:
         return render_template(
             "report.html",
@@ -354,7 +371,7 @@ def report_submit():
             "report.html",
             categories=CATEGORIES,
             escalation_words=ESCALATION_WORDS,
-            errors=[f"Upload failed: {exc}", "Please try again."],
+            errors=[f"{t('err_upload_failed')}: {exc}", t("err_try_again")],
             form=request.form,
             initial_category=category if category in CATEGORIES else "",
             citizen=citizen,
@@ -405,7 +422,7 @@ def report_submit():
             "report.html",
             categories=CATEGORIES,
             escalation_words=ESCALATION_WORDS,
-            errors=["We couldn't save your report right now. Please try again shortly."],
+            errors=[t("err_save_failed")],
             form=request.form,
             initial_category=category if category in CATEGORIES else "",
             citizen=citizen,
@@ -450,17 +467,17 @@ def rate_completed_work(code):
     if incident.citizen_id != citizen.id:
         abort(403)
     if incident.status != "Completed":
-        flash("You can only rate work after the ticket is completed.", "error")
+        flash(t("err_rate_incomplete"), "error")
         return redirect(url_for("public.track", code=code))
 
     existing = WorkRating.query.filter_by(incident_id=incident.id).first()
     if existing:
-        flash("You have already rated this ticket.", "error")
+        flash(t("err_rate_duplicate"), "error")
         return redirect(url_for("public.track", code=code))
 
     was_fixed_raw = (request.form.get("was_fixed") or "").strip().lower()
     if was_fixed_raw not in ("yes", "no"):
-        flash("Please tell us if the issue was fixed (Yes or No).", "error")
+        flash(t("err_rate_yesno"), "error")
         return redirect(url_for("public.track", code=code))
     was_fixed = was_fixed_raw == "yes"
 
@@ -469,7 +486,7 @@ def rate_completed_work(code):
     except (TypeError, ValueError):
         stars = 0
     if stars < 1 or stars > 5:
-        flash("Please select a star rating from 1 to 5.", "error")
+        flash(t("err_rate_stars"), "error")
         return redirect(url_for("public.track", code=code))
 
     comment = (request.form.get("comment") or "").strip()[:500] or None
@@ -509,13 +526,13 @@ def rate_completed_work(code):
         db.session.commit()
     except IntegrityError:
         db.session.rollback()
-        flash("You have already rated this ticket.", "error")
+        flash(t("err_rate_duplicate"), "error")
         return redirect(url_for("public.track", code=code))
 
     if not was_fixed:
-        flash("Thanks for reporting. This ticket has been flagged for super admin review.", "info")
+        flash(t("flash_rate_flagged"), "info")
     else:
-        flash("Thanks for rating the completed work!", "success")
+        flash(t("flash_rate_saved"), "success")
     return redirect(url_for("public.track", code=code))
 
 

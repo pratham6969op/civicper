@@ -2275,3 +2275,19 @@ input:focus, textarea:focus, select:focus {
 }
 .star-picker label:active { transform: scale(0.92); }
 
+/* Language Switcher (citizen pages) */
+.lang-form { display: inline-flex; align-items: center; }
+.lang-select {
+  width: auto !important;
+  min-height: 38px !important;
+  padding: 0 0.6rem !important;
+  border-radius: var(--r-pill) !important;
+  border: 1px solid var(--line) !important;
+  background: var(--surface) !important;
+  color: var(--ink) !important;
+  font-size: 0.8rem !important;
+  font-weight: 700;
+  cursor: pointer;
+}
+.lang-select:focus { box-shadow: 0 0 0 3px var(--brand-soft); }
+

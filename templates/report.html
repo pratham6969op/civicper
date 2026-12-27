@@ -153,6 +153,14 @@
         <label for="address">{{ t('address_label') }}</label>
         <input id="address" name="address" type="text" placeholder="{{ t('address_placeholder') }}" value="{{ form.address if form else '' }}" required autocomplete="street-address">
       </div>
+
+      <div id="duplicate-panel" class="dup-panel" data-csrf="{{ csrf_token }}" hidden>
+        <span class="eyebrow">{{ t('dup_eyebrow') }}</span>
+        <h3 class="mt-1">{{ t('dup_title') }}</h3>
+        <p class="small muted mt-1">{{ t('dup_sub') }}</p>
+        <div id="duplicate-list" class="dup-list mt-2"></div>
+        <button type="button" id="dup-continue-btn" class="btn btn-secondary btn-block mt-2">{{ t('dup_continue') }}</button>
+      </div>
     </section>
 
     <!-- STEP 4: Details & Submit -->

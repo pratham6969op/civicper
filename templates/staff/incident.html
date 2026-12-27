@@ -33,7 +33,8 @@
         <div class="info-grid">
           <div class="info-tile"><small>Status</small><strong>{{ incident.status }}</strong></div>
           <div class="info-tile"><small>Estimated completion</small><strong>{{ incident.estimated_completion.strftime('%d %b %Y, %I:%M %p') }}</strong></div>
-          <div class="info-tile" style="grid-column:1 / -1"><small>Address</small><strong>{{ incident.address }}</strong></div>
+          <div class="info-tile"><small>Supporters ("Me too")</small><strong>{{ supporter_count }}</strong></div>
+          <div class="info-tile"><small>Address</small><strong>{{ incident.address }}</strong></div>
         </div>
 
         {% if active_resources %}

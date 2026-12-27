@@ -3,9 +3,10 @@ from datetime import timedelta
 from flask import Blueprint, render_template, request, redirect, url_for, session, jsonify, abort, flash
 from werkzeug.security import check_password_hash
 from .auth import login_required, super_admin_required, current_user, visible_incidents, get_visible_incident
+from sqlalchemy import func
 from .models import (
     db, User, Citizen, Incident, StatusEvent, Resource,
-    Assignment, CredibilityEvent, WorkRating, utcnow,
+    Assignment, CredibilityEvent, WorkRating, TicketSupport, utcnow,
 )
 from .config import DEPARTMENTS
 from .priority import classify, estimated_completion, TARGET_HOURS
@@ -89,6 +90,16 @@ def dashboard():
 
     # Quick admin credibility summary for department admin
     dept_standing, dept_tone = standing_for_admin(user.avg_rating if user else None)
+    supporter_counts = {}
+    if visible:
+        inc_ids = [i.id for i in visible]
+        for inc_id, cnt in (
+            db.session.query(TicketSupport.incident_id, func.count(TicketSupport.id))
+            .filter(TicketSupport.incident_id.in_(inc_ids))
+            .group_by(TicketSupport.incident_id)
+            .all()
+        ):
+            supporter_counts[inc_id] = int(cnt)
     return render_template(
         "staff/dashboard.html",
         incidents=visible,
@@ -98,6 +109,7 @@ def dashboard():
         completed_today=completed_today,
         overdue_count=overdue_count,
         review_flag_count=review_flag_count,
+        supporter_counts=supporter_counts,
         dept_standing=dept_standing,
         dept_tone=dept_tone,
         departments=DEPARTMENTS,
@@ -145,6 +157,7 @@ def _render_incident(i, user, error=None, status_code=200):
     citizen = db.session.get(Citizen, i.citizen_id) if i.citizen_id else None
     cit_standing, cit_tone = standing_for_citizen(citizen.avg_rating if citizen else None)
     work_rating = WorkRating.query.filter_by(incident_id=i.id).first()
+    supporter_count = TicketSupport.query.filter_by(incident_id=i.id).count()
     return render_template(
         "staff/incident.html",
         incident=i,
@@ -157,6 +170,7 @@ def _render_incident(i, user, error=None, status_code=200):
         citizen_tone=cit_tone,
         cred=get_incident_credibility_snapshot(i),
         work_rating=work_rating,
+        supporter_count=supporter_count,
         error=error,
     ), status_code
 

@@ -100,6 +100,7 @@
           <th>Issue</th>
           <th>Priority</th>
           <th>Status</th>
+          <th>Supporters</th>
           <th>Address</th>
           <th>Reported</th>
           <th>ETA</th>
@@ -118,12 +119,13 @@
           </td>
           <td><span class="tier-badge {{ i.tier }}">{{ i.tier }}</span></td>
           <td><span class="status-pill {{ status_cls }}">{{ i.status }}</span></td>
+          <td><span class="pill">{{ supporter_counts.get(i.id, 0) }}</span></td>
           <td>{{ i.address|truncate(40) }}</td>
           <td class="small muted">{{ i.created_at.strftime('%d %b, %I:%M %p') }}</td>
           <td class="small"><strong>{{ i.estimated_completion.strftime('%d %b, %I:%M %p') }}</strong>{% if is_overdue %}<div class="small" style="color:var(--critical);font-weight:700">Overdue</div>{% endif %}</td>
         </tr>
         {% else %}
-        <tr><td colspan="7" class="muted" style="text-align:center;padding:2rem">No incidents match these filters.</td></tr>
+        <tr><td colspan="8" class="muted" style="text-align:center;padding:2rem">No incidents match these filters.</td></tr>
         {% endfor %}
       </tbody>
     </table>
@@ -142,7 +144,7 @@
       <p class="small muted">{{ i.address }}</p>
       {% if i.needs_super_admin_review %}<div class="mt-1"><span class="pill" style="background:var(--critical-soft);color:var(--critical);border-color:transparent">Review: Not fixed</span></div>{% endif %}
       <div class="incident-mcard-meta">
-        <span class="status-pill">{{ i.status }}</span>
+        <span class="status-pill">{{ i.status }} · {{ supporter_counts.get(i.id, 0) }} supporters</span>
         <span>ETA {{ i.estimated_completion.strftime('%d %b, %I:%M %p') }}{% if is_overdue %} · <strong style="color:var(--critical)">Overdue</strong>{% endif %}</span>
       </div>
     </a>

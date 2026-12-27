@@ -83,5 +83,26 @@
     <div class="card muted" style="text-align:center;padding:2rem">{{ t('no_reports_yet') }}</div>
     {% endfor %}
   </section>
+
+  <section class="stack mt-3">
+    <h2>{{ t('supported_section_title') }}</h2>
+    {% for s in supported_incidents %}
+    <article class="card">
+      <div class="detail-top">
+        <div>
+          <a href="{{ url_for('public.track', code=s.code) }}" class="ticket-chip">{{ s.code }}</a>
+          <h3 class="mt-1">{{ t_sub_issue(s.sub_issue) }}</h3>
+          <p class="small muted">{{ s.address }}</p>
+        </div>
+        <div style="text-align:right">
+          <span class="status-pill">{{ t_status(s.status) }}</span>
+          <div class="mt-1"><span class="tier-badge {{ s.tier }}">{{ t_tier(s.tier) }}</span></div>
+        </div>
+      </div>
+    </article>
+    {% else %}
+    <div class="card muted small" style="text-align:center;padding:1.5rem">{{ t('no_supported_yet') }}</div>
+    {% endfor %}
+  </section>
 </div>
 {% endblock %}

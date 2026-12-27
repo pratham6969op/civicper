@@ -11,11 +11,12 @@ from sqlalchemy import func
 from sqlalchemy.exc import SQLAlchemyError, IntegrityError
 from .models import (
     db, Incident, StatusEvent, Citizen, OtpCode, User, Resource,
-    CredibilityEvent, WorkRating, utcnow,
+    CredibilityEvent, WorkRating, TicketSupport, utcnow,
 )
 from .config import CATEGORIES
 from .auth import citizen_login_required, current_citizen
-from .priority import classify, estimated_completion, ESCALATION_WORDS
+from .priority import classify, estimated_completion, ESCALATION_WORDS, TARGET_HOURS, TIER_LEVEL, LEVEL_TIER
+from .duplicates import find_nearby_open_incidents, SUPPORT_ESCALATION_THRESHOLD
 from .credibility import (
     get_incident_credibility_snapshot,
     standing_for_admin,
@@ -295,12 +296,20 @@ def citizen_account():
                 "breakdown": breakdown,
             }
     standing, tone = standing_for_citizen(citizen.avg_rating)
+    supported_incidents = (
+        db.session.query(Incident)
+        .join(TicketSupport, TicketSupport.incident_id == Incident.id)
+        .filter(TicketSupport.citizen_id == citizen.id)
+        .order_by(TicketSupport.created_at.desc())
+        .all()
+    )
     return render_template(
         "citizen_account.html",
         citizen=citizen,
         standing=standing,
         tone=tone,
         incidents=incidents,
+        supported_incidents=supported_incidents,
         events_by_incident=events_by_incident,
     )
 
@@ -432,6 +441,83 @@ def report_submit():
 
 # ---- Public Tracking & Transparency Leaderboard ----
 
+@public_bp.route("/api/duplicates")
+def detect_duplicates_api():
+    """Return up to 3 nearby open tickets in the same category (within 50m).
+
+    Never returns reporter PII, descriptions, or photos. Fails open with an
+    empty list so reporting always continues cleanly.
+    """
+    try:
+        category = (request.args.get("category") or "").strip()
+        lat = _parse_float(request.args.get("lat"))
+        lon = _parse_float(request.args.get("lon"))
+        if not category or category not in CATEGORIES or lat is None or lon is None:
+            return jsonify({"matches": []})
+        matches = find_nearby_open_incidents(category, lat, lon, radius_m=50.0, limit=3)
+        return jsonify({"matches": matches})
+    except Exception:
+        logging.exception("Duplicate check failed; continuing report flow")
+        return jsonify({"matches": []})
+
+
+@public_bp.route("/incidents/<code>/support", methods=["POST"])
+@citizen_login_required
+def support_incident(code):
+    incident = Incident.query.filter_by(code=code).first_or_404()
+    citizen = current_citizen()
+
+    if incident.status in ("Completed", "Rejected"):
+        flash(t("err_support_closed"), "error")
+        return redirect(url_for("public.track", code=code))
+
+    if incident.citizen_id == citizen.id:
+        abort(403)
+
+    existing = TicketSupport.query.filter_by(
+        incident_id=incident.id, citizen_id=citizen.id
+    ).first()
+    if existing:
+        flash(t("err_support_duplicate"), "error")
+        return redirect(url_for("public.track", code=code))
+
+    db.session.add(TicketSupport(incident_id=incident.id, citizen_id=citizen.id))
+    escalated = False
+    try:
+        db.session.flush()
+        supporter_count = TicketSupport.query.filter_by(incident_id=incident.id).count()
+        if (
+            supporter_count >= SUPPORT_ESCALATION_THRESHOLD
+            and not incident.priority_escalated_by_support
+        ):
+            incident.priority_escalated_by_support = True
+            current_level = TIER_LEVEL.get(incident.tier, 0)
+            if current_level < 3:
+                old_tier = incident.tier
+                new_tier = LEVEL_TIER[current_level + 1]
+                incident.tier = new_tier
+                base = incident.verified_at or incident.created_at
+                candidate_eta = estimated_completion(base, TARGET_HOURS[new_tier])
+                # Never push ETA later
+                if candidate_eta < incident.estimated_completion:
+                    incident.estimated_completion = candidate_eta
+                db.session.add(StatusEvent(
+                    incident_id=incident.id,
+                    status="Priority Escalated",
+                    note=f"Reached {supporter_count} supporters: priority raised from {old_tier} to {new_tier}",
+                    actor="system",
+                ))
+                escalated = True
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        flash(t("err_support_duplicate"), "error")
+        return redirect(url_for("public.track", code=code))
+
+    flash(t("flash_support_escalated" if escalated else "flash_support_added"), "success")
+    return redirect(url_for("public.track", code=code))
+
+
 @public_bp.route("/track")
 @public_bp.route("/track/<code>")
 def track(code=None):
@@ -448,6 +534,20 @@ def track(code=None):
         and incident.citizen_id == citizen.id
         and work_rating is None
     )
+    supporter_count = TicketSupport.query.filter_by(incident_id=incident.id).count() if incident else 0
+    is_reporter = bool(incident and citizen and incident.citizen_id == citizen.id)
+    already_supported = bool(
+        incident
+        and citizen
+        and TicketSupport.query.filter_by(incident_id=incident.id, citizen_id=citizen.id).first()
+    )
+    can_support = bool(
+        incident
+        and incident.status not in ("Completed", "Rejected")
+        and citizen
+        and not is_reporter
+        and not already_supported
+    )
     return render_template(
         "track.html",
         incident=incident,
@@ -455,6 +555,10 @@ def track(code=None):
         cred=cred,
         work_rating=work_rating,
         can_rate=can_rate,
+        supporter_count=supporter_count,
+        already_supported=already_supported,
+        is_reporter=is_reporter,
+        can_support=can_support,
     )
 
 
@@ -608,6 +712,7 @@ def incident_status(code):
         "admin_score": incident.admin_score,
         "team_score": incident.team_score,
         "citizen_score": incident.citizen_score,
+        "supporter_count": TicketSupport.query.filter_by(incident_id=incident.id).count(),
         "created_at": incident.created_at.isoformat(),
         "estimated_completion": incident.estimated_completion.isoformat(),
         "completed_at": incident.completed_at.isoformat() if incident.completed_at else None,

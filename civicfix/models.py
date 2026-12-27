@@ -80,6 +80,17 @@ class Incident(db.Model):
     citizen_score = db.Column(db.Float, nullable=True)
     scored_at = db.Column(db.DateTime, nullable=True)
     needs_super_admin_review = db.Column(db.Boolean, nullable=False, default=False)
+    priority_escalated_by_support = db.Column(db.Boolean, nullable=False, default=False)
+
+
+class TicketSupport(db.Model):
+    __table_args__ = (
+        db.UniqueConstraint("incident_id", "citizen_id", name="uq_ticket_support_incident_citizen"),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    incident_id = db.Column(db.Integer, db.ForeignKey("incident.id"), nullable=False, index=True)
+    citizen_id = db.Column(db.Integer, db.ForeignKey("citizen.id"), nullable=False, index=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
 
 
 class WorkRating(db.Model):

@@ -49,6 +49,7 @@ def _ensure_missing_columns():
             ("citizen_score", float_type),
             ("scored_at", ts_type),
             ("needs_super_admin_review", bool_false_def),
+            ("priority_escalated_by_support", bool_false_def),
         ],
     }
 
@@ -97,6 +98,7 @@ def register_cli(app):
         required_tables = {
             "user", "citizen", "otp_code", "incident", "status_event",
             "resource", "assignment", "credibility_event", "work_rating",
+            "ticket_support",
         }
         missing_tables = required_tables - tables
         if missing_tables:

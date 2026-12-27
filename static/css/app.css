@@ -2291,3 +2291,29 @@ input:focus, textarea:focus, select:focus {
 }
 .lang-select:focus { box-shadow: 0 0 0 3px var(--brand-soft); }
 
+/* Duplicate Detection Panel */
+.dup-panel {
+  margin-top: 1.15rem;
+  padding: 1.1rem;
+  border-radius: var(--r-lg);
+  border: 1.5px solid var(--accent);
+  background: var(--accent-soft);
+}
+.dup-list { display: grid; gap: 0.65rem; }
+.dup-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem;
+  border-radius: var(--r-md);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.dup-card-top { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.dup-card-title { display: block; margin: 0.35rem 0 0.15rem; font-size: 0.92rem; }
+@media (max-width: 480px) {
+  .dup-card { flex-direction: column; align-items: stretch; }
+  .dup-card form .btn { width: 100%; }
+}
+

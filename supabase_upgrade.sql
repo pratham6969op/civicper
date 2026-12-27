@@ -67,6 +67,7 @@ ALTER TABLE incident ADD COLUMN IF NOT EXISTS team_score DOUBLE PRECISION;
 ALTER TABLE incident ADD COLUMN IF NOT EXISTS citizen_score DOUBLE PRECISION;
 ALTER TABLE incident ADD COLUMN IF NOT EXISTS scored_at TIMESTAMP;
 ALTER TABLE incident ADD COLUMN IF NOT EXISTS needs_super_admin_review BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE incident ADD COLUMN IF NOT EXISTS priority_escalated_by_support BOOLEAN NOT NULL DEFAULT FALSE;
 
 CREATE TABLE IF NOT EXISTS work_rating (
     id SERIAL PRIMARY KEY,
@@ -79,3 +80,13 @@ CREATE TABLE IF NOT EXISTS work_rating (
 );
 CREATE INDEX IF NOT EXISTS ix_work_rating_incident_id ON work_rating (incident_id);
 CREATE INDEX IF NOT EXISTS ix_work_rating_citizen_id ON work_rating (citizen_id);
+
+CREATE TABLE IF NOT EXISTS ticket_support (
+    id SERIAL PRIMARY KEY,
+    incident_id INTEGER NOT NULL REFERENCES incident (id),
+    citizen_id INTEGER NOT NULL REFERENCES citizen (id),
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_ticket_support_incident_citizen UNIQUE (incident_id, citizen_id)
+);
+CREATE INDEX IF NOT EXISTS ix_ticket_support_incident_id ON ticket_support (incident_id);
+CREATE INDEX IF NOT EXISTS ix_ticket_support_citizen_id ON ticket_support (citizen_id);

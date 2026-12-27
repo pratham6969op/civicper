@@ -31,6 +31,11 @@
   const locMsg = document.getElementById("location-message");
   const locBtn = document.getElementById("location-button");
   const locBtnLabel = document.getElementById("location-btn-label");
+  const dupPanel = document.getElementById("duplicate-panel");
+  const dupList = document.getElementById("duplicate-list");
+  const dupContinueBtn = document.getElementById("dup-continue-btn");
+  let dupDismissedKey = null;
+  let dupChecking = false;
 
   const descInput = document.getElementById("description");
   const descCount = document.getElementById("desc-count");
@@ -125,9 +130,111 @@
     return true;
   }
 
+  function getDupKey() {
+    return `${catInput.value}|${latInput.value}|${lonInput.value}`;
+  }
+
+  function renderDuplicateMatches(matches) {
+    if (!dupPanel || !dupList) return;
+    dupList.innerHTML = "";
+    const csrf = dupPanel.dataset.csrf || "";
+    matches.forEach((m) => {
+      const card = document.createElement("div");
+      card.className = "dup-card";
+
+      const info = document.createElement("div");
+      const top = document.createElement("div");
+      top.className = "dup-card-top";
+      const codeBadge = document.createElement("span");
+      codeBadge.className = "ticket-chip";
+      codeBadge.textContent = m.code;
+      const statusBadge = document.createElement("span");
+      statusBadge.className = "status-pill";
+      statusBadge.textContent = tr(`status_${m.status}`, m.status);
+      top.appendChild(codeBadge);
+      top.appendChild(statusBadge);
+
+      const title = document.createElement("strong");
+      title.className = "dup-card-title";
+      title.textContent = tr(`sub_${String(m.sub_issue || "").toLowerCase()}`, m.sub_issue);
+
+      const meta = document.createElement("small");
+      meta.className = "muted";
+      meta.textContent = `${m.distance_m}${tr("dup_away", "m away")} · ${tr("dup_reported_on", "Reported")} ${m.reported_date}`;
+
+      info.appendChild(top);
+      info.appendChild(title);
+      info.appendChild(meta);
+
+      const formEl = document.createElement("form");
+      formEl.method = "post";
+      formEl.action = `/incidents/${encodeURIComponent(m.code)}/support`;
+      const csrfInput = document.createElement("input");
+      csrfInput.type = "hidden";
+      csrfInput.name = "_csrf_token";
+      csrfInput.value = csrf;
+      const meTooBtn = document.createElement("button");
+      meTooBtn.type = "submit";
+      meTooBtn.className = "btn btn-primary btn-sm";
+      meTooBtn.textContent = tr("dup_me_too", "Me too");
+      formEl.appendChild(csrfInput);
+      formEl.appendChild(meTooBtn);
+
+      card.appendChild(info);
+      card.appendChild(formEl);
+      dupList.appendChild(card);
+    });
+    dupPanel.hidden = false;
+    dupPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  async function checkDuplicatesAndAdvance() {
+    if (dupChecking) return;
+    if (!catInput.value || !latInput.value || !lonInput.value || !dupPanel) {
+      showStep(4);
+      return;
+    }
+    const key = getDupKey();
+    if (dupDismissedKey === key) {
+      showStep(4);
+      return;
+    }
+    dupChecking = true;
+    dockNext.disabled = true;
+    try {
+      const url = `/api/duplicates?category=${encodeURIComponent(catInput.value)}&lat=${encodeURIComponent(latInput.value)}&lon=${encodeURIComponent(lonInput.value)}`;
+      const res = await fetch(url);
+      if (res.ok) {
+        const data = await res.json();
+        if (data && Array.isArray(data.matches) && data.matches.length > 0) {
+          renderDuplicateMatches(data.matches);
+          return;
+        }
+      }
+    } catch (_) {
+      // Fail open: allow report to continue normally
+    } finally {
+      dupChecking = false;
+      dockNext.disabled = false;
+    }
+    showStep(4);
+  }
+
+  if (dupContinueBtn) {
+    dupContinueBtn.addEventListener("click", () => {
+      dupDismissedKey = getDupKey();
+      dupPanel.hidden = true;
+      showStep(4);
+    });
+  }
+
   dockBack.addEventListener("click", () => showStep(currentStep - 1));
   dockNext.addEventListener("click", () => {
     if (!validateStep(currentStep)) return;
+    if (currentStep === 3) {
+      checkDuplicatesAndAdvance();
+      return;
+    }
     showStep(currentStep + 1);
   });
 
@@ -360,6 +467,7 @@
   function placeMarker(lat, lon, pan) {
     latInput.value = Number(lat).toFixed(6);
     lonInput.value = Number(lon).toFixed(6);
+    if (dupPanel) dupPanel.hidden = true;
     if (marker) {
       marker.setLatLng([lat, lon]);
     } else {

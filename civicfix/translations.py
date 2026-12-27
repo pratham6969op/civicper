@@ -314,6 +314,27 @@ TRANSLATIONS = {
         "js_copied": "Copied",
         "js_step_of": "Step {n} of 4",
 
+        # Duplicate detection & Me too
+        "dup_eyebrow": "Nearby open reports",
+        "dup_title": "Is this the same issue?",
+        "dup_sub": "We found open reports in this category within 50 metres. Supporting an existing report raises priority faster.",
+        "dup_me_too": "Me too",
+        "dup_continue": "Mine is different, continue",
+        "dup_away": "m away",
+        "dup_reported_on": "Reported",
+        "supporters_label": "Supporters",
+        "supporter_singular": "supporter",
+        "supporter_plural": "supporters",
+        "already_supported": "You supported this issue",
+        "supported_section_title": "Reports you supported",
+        "no_supported_yet": "No supported reports yet.",
+        "flash_support_added": "Added your support! Thanks for confirming this issue.",
+        "flash_support_escalated": "Added your support! With 3 supporters, priority was automatically raised.",
+        "err_support_own": "You cannot support your own report.",
+        "err_support_duplicate": "You have already supported this report.",
+        "err_support_closed": "Closed reports cannot be supported.",
+        "status_Priority Escalated": "Priority Escalated",
+
         # Categories
         "cat_Roads": "Roads",
         "cat_Water": "Water",
@@ -700,6 +721,26 @@ TRANSLATIONS = {
         "js_copied": "कॉपी झाले",
         "js_step_of": "टप्पा {n} / 4",
 
+        "dup_eyebrow": "जवळपासच्या सुरू तक्रारी",
+        "dup_title": "ही तीच समस्या आहे का?",
+        "dup_sub": "या प्रकारातील ५० मीटरच्या आत सुरू तक्रारी सापडल्या आहेत. विद्यमान तक्रारीला पाठिंबा दिल्यास प्राधान्य लवकर वाढते.",
+        "dup_me_too": "मलाही हीच समस्या",
+        "dup_continue": "माझी वेगळी आहे, पुढे जा",
+        "dup_away": "मी. दूर",
+        "dup_reported_on": "नोंद दिनांक",
+        "supporters_label": "समर्थक",
+        "supporter_singular": "समर्थक",
+        "supporter_plural": "समर्थक",
+        "already_supported": "तुम्ही याला पाठिंबा दिला आहे",
+        "supported_section_title": "तुम्ही पाठिंबा दिलेल्या तक्रारी",
+        "no_supported_yet": "अजून कोणत्याही तक्रारीला पाठिंबा दिलेला नाही.",
+        "flash_support_added": "तुमचा पाठिंबा नोंदवला गेला! धन्यवाद.",
+        "flash_support_escalated": "तुमचा पाठिंबा नोंदवला! ३ समर्थकांमुळे प्राधान्य आपोआप वाढवले गेले.",
+        "err_support_own": "तुम्ही स्वतःच्या तक्रारीला पाठिंबा देऊ शकत नाही.",
+        "err_support_duplicate": "तुम्ही या तक्रारीला आधीच पाठिंबा दिला आहे.",
+        "err_support_closed": "बंद तक्रारींना पाठिंबा देता येत नाही.",
+        "status_Priority Escalated": "प्राधान्य वाढवले",
+
         "cat_Roads": "रस्ते",
         "cat_Water": "पाणी",
         "cat_Electricity": "वीज",
@@ -1080,6 +1121,26 @@ TRANSLATIONS = {
         "js_copied": "कॉपी हुआ",
         "js_step_of": "चरण {n} / 4",
 
+        "dup_eyebrow": "आसपास की सक्रिय शिकायतें",
+        "dup_title": "क्या यह वही समस्या है?",
+        "dup_sub": "इस श्रेणी में 50 मीटर के भीतर सक्रिय शिकायतें मिलीं। मौजूदा शिकायत का समर्थन करने से प्राथमिकता जल्दी बढ़ती है।",
+        "dup_me_too": "मुझे भी यही समस्या है",
+        "dup_continue": "मेरी अलग है, जारी रखें",
+        "dup_away": "मी. दूर",
+        "dup_reported_on": "दर्ज तिथि",
+        "supporters_label": "समर्थक",
+        "supporter_singular": "समर्थक",
+        "supporter_plural": "समर्थक",
+        "already_supported": "आपने इसका समर्थन किया है",
+        "supported_section_title": "आपकी समर्थित शिकायतें",
+        "no_supported_yet": "अभी कोई समर्थित शिकायत नहीं है।",
+        "flash_support_added": "आपका समर्थन दर्ज हो गया! धन्यवाद।",
+        "flash_support_escalated": "आपका समर्थन दर्ज हुआ! 3 समर्थक होने पर प्राथमिकता अपने आप बढ़ाई गई।",
+        "err_support_own": "आप अपनी ही शिकायत का समर्थन नहीं कर सकते।",
+        "err_support_duplicate": "आप इस शिकायत का पहले ही समर्थन कर चुके हैं।",
+        "err_support_closed": "बंद शिकायतों का समर्थन नहीं किया जा सकता।",
+        "status_Priority Escalated": "प्राथमिकता बढ़ाई गई",
+
         "cat_Roads": "सड़कें",
         "cat_Water": "पानी",
         "cat_Electricity": "बिजली",
@@ -1236,7 +1297,7 @@ def js_translations(lang=None):
     code = lang or get_lang()
     out = {}
     for key in TRANSLATIONS["en"]:
-        if key.startswith(("js_", "sub_", "status_", "cat_", "tier_", "dept_")):
+        if key.startswith(("js_", "sub_", "status_", "cat_", "tier_", "dept_", "dup_")):
             out[key] = t(key, lang=code)
     # Extra step titles & dock strings used by report.js / track.js
     for key in (

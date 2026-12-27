@@ -70,11 +70,30 @@
           <strong>{{ incident.extension_reason }}</strong>
         </div>
         {% endif %}
+        <div class="info-tile">
+          <small>{{ t('supporters_label') }}</small>
+          <strong>{{ supporter_count }} {{ t('supporter_singular') if supporter_count == 1 else t('supporter_plural') }}</strong>
+        </div>
         <div class="info-tile" style="grid-column:1 / -1">
           <small>{{ t('rc_location') }}</small>
           <strong>{{ incident.address }}</strong>
         </div>
       </div>
+
+      {% if incident.status not in ('Completed', 'Rejected') and not is_reporter %}
+      <div class="mt-2">
+        {% if already_supported %}
+        <span class="pill pill-brand">✓ {{ t('already_supported') }}</span>
+        {% elif can_support %}
+        <form method="post" action="{{ url_for('public.support_incident', code=incident.code) }}">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="btn btn-soft btn-block">{{ t('dup_me_too') }}</button>
+        </form>
+        {% else %}
+        <a href="{{ url_for('public.citizen_login', next=url_for('public.track', code=incident.code)) }}" class="btn btn-soft btn-block">{{ t('dup_me_too') }} ({{ t('nav_otp_login') }})</a>
+        {% endif %}
+      </div>
+      {% endif %}
 
       <div class="live-bar">
         <span style="display:inline-flex;align-items:center;gap:0.45rem"><span class="pulse-dot"></span> {{ t('auto_updates') }}</span>

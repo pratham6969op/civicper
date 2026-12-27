@@ -79,6 +79,20 @@ class Incident(db.Model):
     team_score = db.Column(db.Float, nullable=True)
     citizen_score = db.Column(db.Float, nullable=True)
     scored_at = db.Column(db.DateTime, nullable=True)
+    needs_super_admin_review = db.Column(db.Boolean, nullable=False, default=False)
+
+
+class WorkRating(db.Model):
+    __table_args__ = (
+        db.CheckConstraint("stars >= 1 AND stars <= 5", name="ck_work_rating_stars"),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    incident_id = db.Column(db.Integer, db.ForeignKey("incident.id"), nullable=False, unique=True, index=True)
+    citizen_id = db.Column(db.Integer, db.ForeignKey("citizen.id"), nullable=False, index=True)
+    was_fixed = db.Column(db.Boolean, nullable=False)
+    stars = db.Column(db.Integer, nullable=False)
+    comment = db.Column(db.Text, nullable=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
 
 
 class StatusEvent(db.Model):

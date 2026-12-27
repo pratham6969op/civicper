@@ -5,10 +5,14 @@ import secrets
 import logging
 from datetime import timedelta
 import requests as http_requests
-from flask import Blueprint, render_template, request, jsonify, session, redirect, url_for, flash
+from flask import Blueprint, render_template, request, jsonify, session, redirect, url_for, flash, abort
 from werkzeug.security import generate_password_hash, check_password_hash
-from sqlalchemy.exc import SQLAlchemyError
-from .models import db, Incident, StatusEvent, Citizen, OtpCode, User, Resource, CredibilityEvent, utcnow
+from sqlalchemy import func
+from sqlalchemy.exc import SQLAlchemyError, IntegrityError
+from .models import (
+    db, Incident, StatusEvent, Citizen, OtpCode, User, Resource,
+    CredibilityEvent, WorkRating, utcnow,
+)
 from .config import CATEGORIES
 from .auth import citizen_login_required, current_citizen
 from .priority import classify, estimated_completion, ESCALATION_WORDS
@@ -418,7 +422,101 @@ def track(code=None):
     if code and not incident:
         return render_template("track.html", incident=None, code=code, not_found=True), 404
     cred = get_incident_credibility_snapshot(incident) if incident else None
-    return render_template("track.html", incident=incident, code=code, cred=cred)
+    work_rating = WorkRating.query.filter_by(incident_id=incident.id).first() if incident else None
+    citizen = current_citizen()
+    can_rate = bool(
+        incident
+        and citizen
+        and incident.status == "Completed"
+        and incident.citizen_id == citizen.id
+        and work_rating is None
+    )
+    return render_template(
+        "track.html",
+        incident=incident,
+        code=code,
+        cred=cred,
+        work_rating=work_rating,
+        can_rate=can_rate,
+    )
+
+
+@public_bp.route("/track/<code>/rate", methods=["POST"])
+@citizen_login_required
+def rate_completed_work(code):
+    incident = Incident.query.filter_by(code=code).first_or_404()
+    citizen = current_citizen()
+
+    if incident.citizen_id != citizen.id:
+        abort(403)
+    if incident.status != "Completed":
+        flash("You can only rate work after the ticket is completed.", "error")
+        return redirect(url_for("public.track", code=code))
+
+    existing = WorkRating.query.filter_by(incident_id=incident.id).first()
+    if existing:
+        flash("You have already rated this ticket.", "error")
+        return redirect(url_for("public.track", code=code))
+
+    was_fixed_raw = (request.form.get("was_fixed") or "").strip().lower()
+    if was_fixed_raw not in ("yes", "no"):
+        flash("Please tell us if the issue was fixed (Yes or No).", "error")
+        return redirect(url_for("public.track", code=code))
+    was_fixed = was_fixed_raw == "yes"
+
+    try:
+        stars = int(request.form.get("stars") or "0")
+    except (TypeError, ValueError):
+        stars = 0
+    if stars < 1 or stars > 5:
+        flash("Please select a star rating from 1 to 5.", "error")
+        return redirect(url_for("public.track", code=code))
+
+    comment = (request.form.get("comment") or "").strip()[:500] or None
+
+    rating = WorkRating(
+        incident_id=incident.id,
+        citizen_id=citizen.id,
+        was_fixed=was_fixed,
+        stars=stars,
+        comment=comment,
+    )
+    db.session.add(rating)
+    actor = f"citizen (••••{citizen.phone[-4:]})"
+    if not was_fixed:
+        incident.needs_super_admin_review = True
+        note = f"Citizen reported issue NOT fixed ({stars}/5 stars)"
+        if comment:
+            note += f" — {comment}"
+        db.session.add(StatusEvent(
+            incident_id=incident.id,
+            status="Not Fixed Flagged",
+            note=note,
+            actor=actor,
+        ))
+    else:
+        note = f"Citizen confirmed fixed ({stars}/5 stars)"
+        if comment:
+            note += f" — {comment}"
+        db.session.add(StatusEvent(
+            incident_id=incident.id,
+            status="Citizen Feedback",
+            note=note,
+            actor=actor,
+        ))
+
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        flash("You have already rated this ticket.", "error")
+        return redirect(url_for("public.track", code=code))
+
+    if not was_fixed:
+        flash("Thanks for reporting. This ticket has been flagged for super admin review.", "info")
+    else:
+        flash("Thanks for rating the completed work!", "success")
+    return redirect(url_for("public.track", code=code))
 
 
 @public_bp.route("/credibility")
@@ -431,12 +529,27 @@ def credibility_board():
         label, tone = standing_for_admin(u.avg_rating)
         dept_total = Incident.query.filter_by(department=u.department).count()
         dept_done = Incident.query.filter_by(department=u.department, status="Completed").count()
+        wr_avg, wr_count = (
+            db.session.query(func.avg(WorkRating.stars), func.count(WorkRating.id))
+            .join(Incident, WorkRating.incident_id == Incident.id)
+            .filter(Incident.department == u.department)
+            .one()
+        )
+        wr_fixed = (
+            db.session.query(func.count(WorkRating.id))
+            .join(Incident, WorkRating.incident_id == Incident.id)
+            .filter(Incident.department == u.department, WorkRating.was_fixed.is_(True))
+            .scalar()
+        ) or 0
         admin_rows.append({
             "user": u,
             "standing": label,
             "tone": tone,
             "total": dept_total,
             "completed": dept_done,
+            "avg_work_stars": round(float(wr_avg), 1) if wr_avg is not None else None,
+            "work_rating_count": int(wr_count or 0),
+            "fixed_pct": round((wr_fixed / wr_count) * 100) if wr_count else None,
         })
 
     # Response teams: show rating only (no raw formula breakdown showcased)

@@ -66,3 +66,16 @@ ALTER TABLE incident ADD COLUMN IF NOT EXISTS admin_score DOUBLE PRECISION;
 ALTER TABLE incident ADD COLUMN IF NOT EXISTS team_score DOUBLE PRECISION;
 ALTER TABLE incident ADD COLUMN IF NOT EXISTS citizen_score DOUBLE PRECISION;
 ALTER TABLE incident ADD COLUMN IF NOT EXISTS scored_at TIMESTAMP;
+ALTER TABLE incident ADD COLUMN IF NOT EXISTS needs_super_admin_review BOOLEAN NOT NULL DEFAULT FALSE;
+
+CREATE TABLE IF NOT EXISTS work_rating (
+    id SERIAL PRIMARY KEY,
+    incident_id INTEGER NOT NULL UNIQUE REFERENCES incident (id),
+    citizen_id INTEGER NOT NULL REFERENCES citizen (id),
+    was_fixed BOOLEAN NOT NULL,
+    stars INTEGER NOT NULL CHECK (stars >= 1 AND stars <= 5),
+    comment TEXT,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS ix_work_rating_incident_id ON work_rating (incident_id);
+CREATE INDEX IF NOT EXISTS ix_work_rating_citizen_id ON work_rating (citizen_id);

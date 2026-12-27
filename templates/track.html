@@ -110,6 +110,66 @@
       </figure>
     </div>
 
+    {% if can_rate %}
+    <section class="card" id="rate-work-card">
+      <span class="eyebrow">Your feedback</span>
+      <h3 class="mt-1">Rate completed work</h3>
+      <p class="small muted mt-1">Let us know if the issue was actually resolved. This does not change your reporter score.</p>
+      <form method="post" action="{{ url_for('public.rate_completed_work', code=incident.code) }}" class="mt-2">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+
+        <div class="field">
+          <label>Was it fixed?</label>
+          <div class="yesno-group" role="radiogroup" aria-label="Was it fixed?">
+            <label class="yesno-pill">
+              <input type="radio" name="was_fixed" value="yes" required>
+              <span>Yes, fixed</span>
+            </label>
+            <label class="yesno-pill is-no">
+              <input type="radio" name="was_fixed" value="no" required>
+              <span>No, not fixed</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Star rating (1–5)</label>
+          <div class="star-picker" role="radiogroup" aria-label="Star rating">
+            {% for s in [5, 4, 3, 2, 1] %}
+            <input type="radio" id="star-{{ s }}" name="stars" value="{{ s }}" required>
+            <label for="star-{{ s }}" title="{{ s }} star{{ 's' if s > 1 else '' }}">★</label>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="rating-comment">Comment <span class="optional-tag">Optional</span></label>
+          <textarea id="rating-comment" name="comment" maxlength="500" placeholder="Share any details about the work quality…"></textarea>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block">Submit rating</button>
+      </form>
+    </section>
+    {% elif work_rating %}
+    <section class="card">
+      <div class="row-between">
+        <div>
+          <span class="eyebrow">Citizen feedback</span>
+          <h3 class="mt-1">{{ 'Issue confirmed fixed' if work_rating.was_fixed else 'Reported as not fixed' }}</h3>
+        </div>
+        <span class="score-badge {{ 'low' if work_rating.was_fixed else 'critical' }}">
+          {{ '★' * work_rating.stars }}{{ '☆' * (5 - work_rating.stars) }} {{ work_rating.stars }}/5
+        </span>
+      </div>
+      {% if work_rating.comment %}
+      <p class="small mt-1">{{ work_rating.comment }}</p>
+      {% endif %}
+      {% if not work_rating.was_fixed %}
+      <p class="small mt-1" style="color:var(--critical);font-weight:600">Flagged for super admin review.</p>
+      {% endif %}
+    </section>
+    {% endif %}
+
     {% if cred and (cred.admin or cred.teams or cred.citizen) %}
     <section class="card">
       <div class="row-between mb-1">

@@ -2216,3 +2216,62 @@ input:focus, textarea:focus, select:focus {
 /* Inline extension & update cards */
 .alert-pill-list { display: flex; flex-wrap: wrap; gap: 0.45rem; }
 
+/* Citizen Completed-Work Rating Picker */
+.yesno-group {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.65rem;
+}
+.yesno-pill {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  border-radius: var(--r-md);
+  border: 1.5px solid var(--line);
+  background: var(--surface-2);
+  font-weight: 700;
+  font-size: 0.92rem;
+  cursor: pointer;
+  margin: 0 !important;
+  transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+}
+.yesno-pill input { position: absolute; opacity: 0; pointer-events: none; }
+.yesno-pill:has(input:checked) {
+  border-color: var(--low);
+  background: var(--low-soft);
+  color: var(--low);
+}
+.yesno-pill.is-no:has(input:checked) {
+  border-color: var(--critical);
+  background: var(--critical-soft);
+  color: var(--critical);
+}
+
+.star-picker {
+  display: inline-flex;
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+  gap: 0.2rem;
+}
+.star-picker input { position: absolute; opacity: 0; pointer-events: none; }
+.star-picker label {
+  margin: 0 !important;
+  font-size: 2rem;
+  line-height: 1;
+  color: var(--line-strong);
+  cursor: pointer;
+  min-width: 44px;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  transition: color 0.14s ease, transform 0.12s ease;
+}
+.star-picker label:hover,
+.star-picker label:hover ~ label,
+.star-picker input:checked ~ label {
+  color: #e09f1f;
+}
+.star-picker label:active { transform: scale(0.92); }
+

@@ -3,7 +3,10 @@ from datetime import timedelta
 from flask import Blueprint, render_template, request, redirect, url_for, session, jsonify, abort, flash
 from werkzeug.security import check_password_hash
 from .auth import login_required, super_admin_required, current_user, visible_incidents, get_visible_incident
-from .models import db, User, Citizen, Incident, StatusEvent, Resource, Assignment, CredibilityEvent, utcnow
+from .models import (
+    db, User, Citizen, Incident, StatusEvent, Resource,
+    Assignment, CredibilityEvent, WorkRating, utcnow,
+)
 from .config import DEPARTMENTS
 from .priority import classify, estimated_completion, TARGET_HOURS
 from .credibility import (
@@ -54,16 +57,20 @@ def dashboard():
         i.status not in ("Completed", "Rejected") and i.estimated_completion < now
         for i in all_visible
     )
+    review_flag_count = sum(bool(i.needs_super_admin_review) for i in all_visible)
 
     incidents = base_query
     status_filter = request.args.get("status", "").strip()
     tier_filter = request.args.get("tier", "").strip()
     department_filter = request.args.get("department", "").strip()
+    review_filter = request.args.get("review", "").strip()
     search_query = request.args.get("q", "").strip().lower()
     if status_filter:
         incidents = incidents.filter_by(status=status_filter)
     if tier_filter:
         incidents = incidents.filter_by(tier=tier_filter)
+    if review_filter == "1":
+        incidents = incidents.filter_by(needs_super_admin_review=True)
     if department_filter and user.role == "super_admin":
         incidents = incidents.filter_by(department=department_filter)
 
@@ -90,6 +97,7 @@ def dashboard():
         critical_count=critical_count,
         completed_today=completed_today,
         overdue_count=overdue_count,
+        review_flag_count=review_flag_count,
         dept_standing=dept_standing,
         dept_tone=dept_tone,
         departments=DEPARTMENTS,
@@ -136,6 +144,7 @@ def _render_incident(i, user, error=None, status_code=200):
     active_resources = [resource for _, resource in assignments]
     citizen = db.session.get(Citizen, i.citizen_id) if i.citizen_id else None
     cit_standing, cit_tone = standing_for_citizen(citizen.avg_rating if citizen else None)
+    work_rating = WorkRating.query.filter_by(incident_id=i.id).first()
     return render_template(
         "staff/incident.html",
         incident=i,
@@ -147,6 +156,7 @@ def _render_incident(i, user, error=None, status_code=200):
         citizen_standing=cit_standing,
         citizen_tone=cit_tone,
         cred=get_incident_credibility_snapshot(i),
+        work_rating=work_rating,
         error=error,
     ), status_code
 

@@ -24,7 +24,12 @@
           <span class="leader-rank {% if loop.index == 1 and row.user.avg_rating is not none %}top-1{% endif %}">#{{ loop.index }}</span>
           <div>
             <strong>{{ row.user.display_name }}</strong>
-            <div class="small muted">{{ row.completed }} / {{ row.total }} cases resolved · {{ row.user.rating_count }} scored</div>
+            <div class="small muted">
+              {{ row.completed }} / {{ row.total }} cases resolved · {{ row.user.rating_count }} scored
+              {% if row.avg_work_stars is not none %}
+              · Citizen rating: <strong>★ {{ '%.1f'|format(row.avg_work_stars) }}/5</strong> ({{ row.work_rating_count }}, {{ row.fixed_pct }}% fixed)
+              {% endif %}
+            </div>
           </div>
         </div>
         <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;justify-content:flex-end">

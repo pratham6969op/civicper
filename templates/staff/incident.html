@@ -66,6 +66,26 @@
       </section>
       {% endif %}
 
+      {% if work_rating %}
+      <section class="card" style="{% if not work_rating.was_fixed %}border-color:var(--critical){% endif %}">
+        <div class="row-between mb-1">
+          <h3>Citizen Work Rating</h3>
+          <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center">
+            {% if not work_rating.was_fixed %}
+            <span class="pill" style="background:var(--critical-soft);color:var(--critical);border-color:transparent">Flagged for Super Admin Review</span>
+            {% endif %}
+            <span class="score-badge {{ 'low' if work_rating.was_fixed else 'critical' }}">
+              {{ 'Fixed: Yes' if work_rating.was_fixed else 'Fixed: No' }} · ★ {{ work_rating.stars }}/5
+            </span>
+          </div>
+        </div>
+        {% if work_rating.comment %}
+        <p class="small mt-1">{{ work_rating.comment }}</p>
+        {% endif %}
+        <p class="small muted mt-1">Submitted {{ work_rating.created_at.strftime('%d %b %Y, %I:%M %p') }}</p>
+      </section>
+      {% endif %}
+
       {% if cred and (cred.admin or cred.teams or cred.citizen) %}
       <section class="card">
         <h3 class="mb-1">Credibility Scores (Out of 10)</h3>

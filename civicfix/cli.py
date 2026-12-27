@@ -17,6 +17,7 @@ def _ensure_missing_columns():
     dialect = db.engine.dialect.name
     ts_type = "TIMESTAMP" if dialect == "postgresql" else "DATETIME"
     float_type = "DOUBLE PRECISION" if dialect == "postgresql" else "REAL"
+    bool_false_def = "BOOLEAN NOT NULL DEFAULT FALSE" if dialect == "postgresql" else "BOOLEAN NOT NULL DEFAULT 0"
 
     alterations = {
         "user": [
@@ -47,6 +48,7 @@ def _ensure_missing_columns():
             ("team_score", float_type),
             ("citizen_score", float_type),
             ("scored_at", ts_type),
+            ("needs_super_admin_review", bool_false_def),
         ],
     }
 
@@ -94,7 +96,7 @@ def register_cli(app):
 
         required_tables = {
             "user", "citizen", "otp_code", "incident", "status_event",
-            "resource", "assignment", "credibility_event",
+            "resource", "assignment", "credibility_event", "work_rating",
         }
         missing_tables = required_tables - tables
         if missing_tables:

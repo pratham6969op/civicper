@@ -2317,3 +2317,76 @@ input:focus, textarea:focus, select:focus {
   .dup-card form .btn { width: 100%; }
 }
 
+/* Phone layout refinements */
+@media (max-width: 600px) {
+  :root {
+    --header-h: 58px;
+    --bottom-nav-h: 68px;
+  }
+
+  body { font-size: 14px; background-attachment: scroll; }
+  .container, .container-narrow, .container-wide { padding-left: 0.85rem; padding-right: 0.85rem; }
+  .topbar-inner { gap: 0.4rem; }
+  .brand { gap: 0.42rem; font-size: 1rem; }
+  .brand-mark { width: 32px; height: 32px; }
+  .topbar-actions { gap: 0.3rem; }
+  .topbar-actions .icon-btn { width: 38px; height: 38px; }
+  .lang-select { min-height: 36px !important; max-width: 76px; padding: 0 0.35rem !important; }
+
+  .bottom-nav { padding-left: 0.3rem; padding-right: 0.3rem; }
+  .bottom-nav a { min-width: 0; font-size: 0.66rem; }
+  .bottom-nav a span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bottom-nav a.nav-report-fab .fab-circle { width: 42px; height: 42px; }
+
+  .hero { padding: 1.35rem 0 1.6rem; }
+  .hero-copy h1 { font-size: clamp(2rem, 9vw, 2.8rem); line-height: 1.06; }
+  .hero-lead { font-size: 0.98rem; }
+  .hero-actions { display: grid; grid-template-columns: 1fr; gap: 0.55rem; }
+  .hero-actions .btn { width: 100%; }
+  .hero-trust { gap: 0.45rem 0.75rem; }
+  .hero-visual { padding: 1.1rem 0 0; }
+
+  .card, .action-panel { padding: 1rem; }
+  .page-head { align-items: stretch; }
+  .page-head > .btn, .page-head > a.btn { width: 100%; }
+  .kpi-grid { gap: 0.55rem; }
+  .kpi-card { padding: 0.8rem; border-radius: var(--r-md); }
+  .kpi-card strong { font-size: 1.55rem; }
+  .filter-bar { grid-template-columns: 1fr; }
+  .filter-bar .search-col { grid-column: auto; }
+
+  .wizard-shell { padding-top: 0.9rem; }
+  .wizard-topbar-inner { gap: 0.45rem; }
+  .wizard-step-meta { min-width: 0; }
+  .wizard-step-meta strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wizard-step-pills { display: flex; overflow-x: auto; gap: 0.45rem; padding: 0.1rem 0 0.55rem; scrollbar-width: none; }
+  .wizard-step-pills::-webkit-scrollbar { display: none; }
+  .wizard-pill { flex: 0 0 auto; min-height: 42px; }
+  .report-step { padding: 1.05rem; }
+  .report-step h1 { font-size: clamp(1.55rem, 7vw, 2rem); }
+  .wizard-dock { padding-left: max(0.75rem, env(safe-area-inset-left, 0px)); padding-right: max(0.75rem, env(safe-area-inset-right, 0px)); }
+  .wizard-dock-inner { gap: 0.5rem; }
+
+  .track-search-row { flex-wrap: wrap; }
+  .track-search-row input { min-width: 0; flex: 1 1 100%; }
+  .track-search-row .btn { width: 100%; }
+  .stepper-scroll { margin-right: -0.85rem; }
+  .status-stepper.cols-6 { grid-template-columns: repeat(6, minmax(58px, 1fr)); }
+  .leader-card, .team-rating-card { padding: 0.8rem; }
+
+  .site-footer-inner { gap: 0.7rem; }
+  .footer-links { gap: 0.5rem 0.8rem; }
+  .map-shell, .leaflet-container { max-width: 100%; }
+  input, select, textarea { max-width: 100%; }
+  .btn { white-space: normal; text-align: center; }
+}
+
+@media (max-width: 380px) {
+  .container, .container-narrow, .container-wide { padding-left: 0.7rem; padding-right: 0.7rem; }
+  .brand { font-size: 0.94rem; }
+  .topbar-actions { gap: 0.18rem; }
+  .bottom-nav a { font-size: 0.61rem; }
+  .kpi-grid { grid-template-columns: 1fr 1fr; }
+  .kpi-card span { font-size: 0.71rem; }
+}
+
